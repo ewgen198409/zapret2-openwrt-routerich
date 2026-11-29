@@ -871,9 +871,6 @@ return baseclass.extend({
 			tools.appendChild(restoreBtn);
 			actionRow.appendChild(tools);
 			el.appendChild(actionRow);
-			el.style.display = 'block';
-			el.style.width = '100%';
-			el.style.textAlign = 'left';
 			actionRow.style.justifyContent = 'space-between';
 			tools.style.marginLeft = 'auto';
 			return el;
