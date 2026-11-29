@@ -278,6 +278,22 @@ config blob 'blob_tls_serverhello_google_com_tls13'
 	option path '/opt/zapret2/files/fake/tls_serverhello_google_com_tls13.bin'
 	option enabled '0'
 
+config luascript 'lua_zapret_obfs'
+	option path '/opt/zapret2/lua/zapret-obfs.lua'
+	option enabled '0'
+
+config luascript 'lua_zapret_pcap'
+	option path '/opt/zapret2/lua/zapret-pcap.lua'
+	option enabled '0'
+
+config luascript 'lua_zapret_tests'
+	option path '/opt/zapret2/lua/zapret-tests.lua'
+	option enabled '0'
+
+config luascript 'lua_zapret_wgobfs'
+	option path '/opt/zapret2/lua/zapret-wgobfs.lua'
+	option enabled '0'
+
 config strategy 'Domain_TLS'
 	option enabled '1'
 	option port '443'
