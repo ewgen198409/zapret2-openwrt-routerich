@@ -420,28 +420,68 @@ function backupStrategies() {
 }
 
 function renderStrategyRestoreModal(map) {
-	fs.list(STRATEGY_BACKUP_DIR).then(function(files) {
-		var names = (files || []).map(function(f) { return f.name; })
-			.filter(function(n) { return /^strategies_.*\.json$/.test(n); })
-			.sort().reverse();
-		if (!names.length) {
-			ui.addNotification(null, E('p', {}, _('No strategy backups found')), 'error');
-			return;
-		}
-		var radios = [];
-		names.forEach(function(name, i) {
-			var input = E('input', {
-				'type': 'radio', 'name': 'strategy_backup', 'value': name,
-				'id': 'strategy_backup_' + i, 'checked': i === 0 ? 'checked' : null
+	var rowsEl = E('div', {
+		'style': 'max-height: 320px; overflow-y: auto; border: 1px solid rgba(128,128,128,0.3); padding: 6px;'
+	});
+	var selected = null;
+
+	function renderBackupRows() {
+		var refreshing = rowsEl.childNodes.length > 0;
+		return fs.list(STRATEGY_BACKUP_DIR).then(function(files) {
+			var names = (files || []).map(function(f) { return f.name; })
+				.filter(function(n) { return /^strategies_.*\.json$/.test(n); })
+				.sort().reverse();
+			if (!names.length) {
+				if (refreshing)
+					ui.hideModal();
+				ui.addNotification(null, E('p', {}, _('No strategy backups found')), 'error');
+				return false;
+			}
+			if (names.indexOf(selected) < 0)
+				selected = names[0];
+			rowsEl.innerHTML = '';
+			names.forEach(function(name, i) {
+				var input = E('input', {
+					'type': 'radio', 'name': 'strategy_backup', 'value': name,
+					'id': 'strategy_backup_' + i,
+					'checked': name === selected ? 'checked' : null,
+					'change': function() { selected = name; }
+				});
+				var deleteBtn = E('button', {
+					'class': 'btn cbi-button cbi-button-negative',
+					'style': 'margin-left:auto; padding:1px 8px;',
+					'title': _('Delete backup'),
+					'click': function(ev) {
+						ev.preventDefault();
+						if (!confirm(_('Delete backup') + ' ' + name + '?'))
+							return;
+						fs.remove(STRATEGY_BACKUP_DIR + '/' + name).then(function() {
+							if (selected === name) selected = null;
+							ui.addTimeLimitedNotification(null,
+								E('p', {}, _('Backup deleted') + ': ' + name), 5000, 'info');
+							return renderBackupRows();
+						}).catch(function(e) {
+							ui.addNotification(null,
+								E('p', {}, _('Delete failed: ') + (e && e.message || e)), 'error');
+						});
+					}
+				}, _('Delete'));
+				rowsEl.appendChild(E('div', {
+					'style': 'display:flex; align-items:center; gap:6px; padding:3px 0;'
+				}, [
+					input, ' ', E('label', { 'for': 'strategy_backup_' + i }, name), deleteBtn
+				]));
 			});
-			radios.push(E('div', { 'style': 'padding: 3px 0;' }, [
-				input, ' ', E('label', { 'for': 'strategy_backup_' + i }, name)
-			]));
 		});
+	}
+
+	renderBackupRows().then(function(ok) {
+		if (ok === false)
+			return;
 		ui.showModal(_('Restore strategies'), [
 			E('div', {}, [
 				E('p', {}, _('Select a backup to restore:')),
-				E('div', { 'style': 'max-height: 320px; overflow-y: auto; border: 1px solid rgba(128,128,128,0.3); padding: 6px;' }, radios)
+				rowsEl
 			]),
 			E('div', { 'style': 'display: flex; justify-content: space-between; gap: 5px; margin-top: 1em;' }, [
 				E('button', { 'class': 'btn cbi-button', 'click': ui.hideModal }, _('Cancel')),
@@ -1038,19 +1078,22 @@ return baseclass.extend({
 		o.textvalue = function(section_id) {
 			var hosts = L.toArray(uci.get('zapret2', section_id, 'hostlist'));
 			var ipsets = L.toArray(uci.get('zapret2', section_id, 'ipset'));
+			var hostsExclude = L.toArray(uci.get('zapret2', section_id, 'hostlist_exclude'));
+			var ipsetsExclude = L.toArray(uci.get('zapret2', section_id, 'ipset_exclude'));
 			var parts = [];
-			if (hosts.length > 0) {
-				var names = hosts.map(function(h) {
-					return h.replace(/^list_/, '').replace(/^hosts_/, '');
+			function shortNames(values, prefix) {
+				return values.map(function(v) {
+					return v.replace(/^list_/, '').replace(prefix, '');
 				});
-				parts.push('host: ' + names.join(', '));
 			}
-			if (ipsets.length > 0) {
-				var names = ipsets.map(function(h) {
-					return h.replace(/^list_/, '').replace(/^ipset_/, '');
-				});
-				parts.push('ipset: ' + names.join(', '));
-			}
+			if (hosts.length > 0)
+				parts.push('host: ' + shortNames(hosts, /^hosts_/).join(', '));
+			if (hostsExclude.length > 0)
+				parts.push('exclude: ' + shortNames(hostsExclude, /^hosts_/).join(', '));
+			if (ipsets.length > 0)
+				parts.push('ipset: ' + shortNames(ipsets, /^ipset_/).join(', '));
+			if (ipsetsExclude.length > 0)
+				parts.push('ipset exclude: ' + shortNames(ipsetsExclude, /^ipset_/).join(', '));
 			return parts.length > 0 ? parts.join('\n') : '-';
 		};
 

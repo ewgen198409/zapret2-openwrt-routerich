@@ -45,7 +45,9 @@ var BLOB_ALIASES = {
 	tls_google: 'tls_clienthello_www_google_com.bin',
 	tls_google2: 'tls_clienthello_www_google_com_2.bin',
 	tls_google3: 'tls_clienthello_www_google_com_3.bin',
-	tls_sferum: 'tls_clienthello_www_sferum_ru.bin'
+	tls_sferum: 'tls_clienthello_www_sferum_ru.bin',
+	// Flowseal generates this blob at runtime; our nfqws2 uses cloned_tls.
+	live_tls: 'cloned_tls'
 };
 
 var LIST_MAP = {
@@ -87,7 +89,7 @@ function blobSectionName(file) {
 }
 
 function isBuiltinBlob(alias) {
-	return /^fake_default_(tls|http|quic)$/.test(alias) ||
+	return /^(?:fake_default_(?:tls|http|quic)|cloned_tls)$/.test(alias) ||
 		/^0x[0-9A-Fa-f]+$/.test(alias) || /^zero\d*$/.test(alias);
 }
 
@@ -146,11 +148,13 @@ function processBatTokens(tokens, log) {
 		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
 			return;
 		var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
-			if (isBuiltinBlob(alias)) {
-				log('built-in blob: ' + alias + ' (no download)');
-				return 'blob=' + alias;
-			}
 			var file = BLOB_ALIASES[alias] || alias;
+			if (isBuiltinBlob(file)) {
+				log('built-in blob: ' + file + ' (no download)');
+				if (file === 'cloned_tls' && /^--lua-desync=tls_client_hello_clone\b/.test(t))
+					return 'blob=cloned_tls:fallback=fake_default_tls';
+				return 'blob=' + file;
+			}
 			if (!/\.bin$/i.test(file)) file += '.bin';
 			opt.blobs[file] = true;
 			return 'blob=' + blobSectionName(file);
@@ -425,19 +429,14 @@ function openFlowsealModal(map) {
 		if (!names.length) throw new Error('no general*.bat found in Flowseal repository');
 		listEl.innerHTML = '';
 		names.forEach(function(path, i) {
-			var cb = E('input', { 'type': 'checkbox', 'value': path, 'id': 'flowseal_' + i, 'checked': i === 0 ? 'checked' : null });
+			var rb = E('input', {
+				'type': 'radio', 'name': 'flowseal_strategy', 'value': path,
+				'id': 'flowseal_' + i, 'checked': i === 0 ? 'checked' : null
+			});
 			listEl.appendChild(E('div', { 'style': 'padding:3px 0;' }, [
-				cb, ' ', E('label', { 'for': 'flowseal_' + i }, path.replace(/^.*\//, ''))
+				rb, ' ', E('label', { 'for': 'flowseal_' + i }, path.replace(/^.*\//, ''))
 			]));
 		});
-		listEl.appendChild(E('div', { 'style': 'margin-top:6px;' }, [
-			E('button', {
-				'class': 'btn cbi-button',
-				'click': function() {
-					listEl.querySelectorAll('input[type="checkbox"]').forEach(function(cb) { cb.checked = true; });
-				}
-			}, _('Select all'))
-		]));
 		applyBtn.disabled = false;
 		log('found ' + names.length + ' strategies');
 	}).catch(function(e) {
@@ -446,12 +445,12 @@ function openFlowsealModal(map) {
 	});
 
 	applyBtn.addEventListener('click', function() {
-		var selected = [];
-		listEl.querySelectorAll('input[type="checkbox"]:checked').forEach(function(cb) { selected.push(cb.value); });
-		if (!selected.length) {
+		var checked = listEl.querySelector('input[name="flowseal_strategy"]:checked');
+		if (!checked) {
 			log('ERROR: no strategy selected');
 			return;
 		}
+		var selected = [checked.value];
 		applyBtn.disabled = true;
 		applyStrategies(selected, map, log).then(function() {
 			window.setTimeout(ui.hideModal, 1200);

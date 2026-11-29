@@ -23,6 +23,12 @@ var callInitStatus = rpc.declare({
 var _initStatus = null;
 var _processCount = 0;
 var _qnumInfo = '';
+// Only UI-managed lists get UCI sections. Files used by zapret2 scripts
+// (zapret-ip-*.txt, cust*.txt, *-ipban.txt, ...) must stay script-owned.
+function isUciManagedList(name) {
+	return /^zapret_(hosts|ipset)_[a-zA-Z0-9_]+\.txt$/.test(name);
+}
+
 function fileNameToListSection(filename) {
 	var name = filename.replace(/\.txt$/, '');
 	name = name.replace(/^zapret_/, '');
@@ -89,7 +95,7 @@ return baseclass.extend({
 		});
 		var actualFiles = {};
 		(files || []).forEach(function(file) {
-			if (file.name && file.name.endsWith('.txt')) {
+			if (file.name && isUciManagedList(file.name)) {
 				actualFiles[LISTS_DIR + '/' + file.name] = true;
 			}
 		});
@@ -101,7 +107,7 @@ return baseclass.extend({
 			}
 		});
 		(files || []).forEach(function(file) {
-			if (file.name && file.name.endsWith('.txt')) {
+			if (file.name && isUciManagedList(file.name)) {
 				var filePath = LISTS_DIR + '/' + file.name;
 				if (!existingPaths[filePath]) {
 					var sectionName = fileNameToListSection(file.name);
