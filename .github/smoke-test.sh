@@ -89,6 +89,8 @@ done
 grep -q "$VERSION" "$work/www/luci-static/resources/view/zapret2/version.json" || fail 'luci: version.json not updated'
 grep -q 'createDomainTestTab' "$work/www/luci-static/resources/view/zapret2/app.js" || fail 'luci: domain test tab not registered'
 grep -q 'domain-test.sh' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: domain test ACL missing'
+grep -q 'renderStrategyRestoreModal' "$work/www/luci-static/resources/view/zapret2/service.js" || fail 'luci: strategy backup UI missing'
+grep -q '/opt/zapret2/backups' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: strategy backup ACL missing'
 if [ -f "$work/usr/share/luci/menu.d/luci-app-zapret2-domain-test.json" ]; then
 	fail 'luci: standalone domain test menu must be removed'
 fi

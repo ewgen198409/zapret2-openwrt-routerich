@@ -380,6 +380,110 @@ function renderBlobsModal(options) {
 		])
 	], 'cbi-modal');
 }
+var STRATEGY_BACKUP_DIR = '/opt/zapret2/backups';
+
+function strategyBackupFilename() {
+	var d = new Date();
+	var p = function(n) { return (n < 10 ? '0' : '') + n; };
+	return 'strategies_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+		'_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.json';
+}
+
+function collectStrategySections() {
+	return (uci.sections('zapret2', 'strategy') || []).map(function(sec) {
+		var opts = {};
+		for (var key in sec) {
+			if (key.charAt(0) !== '.')
+				opts[key] = sec[key];
+		}
+		return { name: sec['.name'], options: opts };
+	});
+}
+
+function backupStrategies() {
+	var payload = JSON.stringify({
+		app: 'zapret2',
+		created: new Date().toISOString(),
+		strategies: collectStrategySections()
+	}, null, 2);
+	var path = STRATEGY_BACKUP_DIR + '/' + strategyBackupFilename();
+	return fs.exec('/bin/mkdir', ['-p', STRATEGY_BACKUP_DIR])
+		.then(function() { return fs.write(path, payload); })
+		.then(function() {
+			ui.addTimeLimitedNotification(null,
+				E('p', {}, _('Strategies backed up to') + ': ' + path), 8000, 'info');
+		})
+		.catch(function(e) {
+			ui.addNotification(null, E('p', {}, _('Backup failed: ') + (e && e.message || e)), 'error');
+		});
+}
+
+function renderStrategyRestoreModal(map) {
+	fs.list(STRATEGY_BACKUP_DIR).then(function(files) {
+		var names = (files || []).map(function(f) { return f.name; })
+			.filter(function(n) { return /^strategies_.*\.json$/.test(n); })
+			.sort().reverse();
+		if (!names.length) {
+			ui.addNotification(null, E('p', {}, _('No strategy backups found')), 'error');
+			return;
+		}
+		var radios = [];
+		names.forEach(function(name, i) {
+			var input = E('input', {
+				'type': 'radio', 'name': 'strategy_backup', 'value': name,
+				'id': 'strategy_backup_' + i, 'checked': i === 0 ? 'checked' : null
+			});
+			radios.push(E('div', { 'style': 'padding: 3px 0;' }, [
+				input, ' ', E('label', { 'for': 'strategy_backup_' + i }, name)
+			]));
+		});
+		ui.showModal(_('Restore strategies'), [
+			E('div', {}, [
+				E('p', {}, _('Select a backup to restore:')),
+				E('div', { 'style': 'max-height: 320px; overflow-y: auto; border: 1px solid rgba(128,128,128,0.3); padding: 6px;' }, radios)
+			]),
+			E('div', { 'style': 'display: flex; justify-content: space-between; gap: 5px; margin-top: 1em;' }, [
+				E('button', { 'class': 'btn cbi-button', 'click': ui.hideModal }, _('Cancel')),
+				E('button', {
+					'class': 'btn cbi-button-positive',
+					'click': function() {
+						var checked = document.querySelector('input[name="strategy_backup"]:checked');
+						if (!checked) return;
+						var path = STRATEGY_BACKUP_DIR + '/' + checked.value;
+						fs.read(path).then(function(text) {
+							var data = JSON.parse(text);
+							var items = data.strategies || [];
+							(uci.sections('zapret2', 'strategy') || []).forEach(function(sec) {
+								uci.remove('zapret2', sec['.name']);
+							});
+							items.forEach(function(item) {
+								uci.add('zapret2', 'strategy', item.name);
+								Object.keys(item.options || {}).forEach(function(key) {
+									uci.set('zapret2', item.name, key, item.options[key]);
+								});
+							});
+							ui.hideModal();
+							return map.save().then(function() {
+								return map.load();
+							}).then(function() {
+								return map.reset();
+							});
+						}).then(function() {
+							ui.changes.init();
+							ui.addTimeLimitedNotification(null,
+								E('p', {}, _('Strategies restored from') + ': ' + checked.value), 8000, 'info');
+						}).catch(function(e) {
+							ui.addNotification(null, E('p', {}, _('Restore failed: ') + (e && e.message || e)), 'error');
+						});
+					}
+				}, _('Restore'))
+			])
+		], 'cbi-modal');
+	}).catch(function(e) {
+		ui.addNotification(null, E('p', {}, _('Cannot list backups: ') + (e && e.message || e)), 'error');
+	});
+}
+
 function renderLuaModal(map) {
 	var scripts = uci.sections('zapret2', 'luascript') || [];
 	scripts.sort(function(a, b) {
@@ -730,6 +834,26 @@ return baseclass.extend({
 				}
 			}, _('Lua'));
 			el.appendChild(luaBtn);
+			var backupBtn = E('button', {
+				'class': 'btn cbi-button',
+				'style': 'margin-left: 10px;',
+				'title': _('Backup current strategies'),
+				'click': function(ev) {
+					ev.preventDefault();
+					backupStrategies();
+				}
+			}, _('Backup'));
+			el.appendChild(backupBtn);
+			var restoreBtn = E('button', {
+				'class': 'btn cbi-button',
+				'style': 'margin-left: 10px;',
+				'title': _('Restore strategies from a backup'),
+				'click': function(ev) {
+					ev.preventDefault();
+					renderStrategyRestoreModal(sectionMap);
+				}
+			}, _('Restore'));
+			el.appendChild(restoreBtn);
 			return el;
 		};
 		s.handleAdd = function(ev, name) {
