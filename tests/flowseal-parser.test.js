@@ -27,5 +27,9 @@ for (const s of strategies) {
 	if (!Array.isArray(s.protocol) || !s.protocol.length) throw new Error('no protocol: ' + s.name);
 	console.log(`${s.name}: port=${s.port} proto=${s.protocol.join(',')} script=${s.script.split('\n').length} lines blobs=${s.blobs.length}`);
 }
-console.log('parser OK:', strategies.length, 'strategies from', path.basename(sample));
+const inherited = strategies.filter((s) => s.hostlist_exclude.length || s.ipset_exclude.length);
+if (!inherited.length)
+	throw new Error('template/import options were not inherited by any strategy');
+console.log('parser OK:', strategies.length, 'strategies from', path.basename(sample),
+	'(' + inherited.length + ' with inherited excludes)');
 if (lines.length) console.log('log lines:', lines.length);

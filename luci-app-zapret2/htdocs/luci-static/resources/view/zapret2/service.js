@@ -817,8 +817,9 @@ return baseclass.extend({
 		s.renderSectionAdd = function(extra_class) {
 			var el = form.GridSection.prototype.renderSectionAdd.apply(this, arguments);
 			var sectionMap = this.map;
+			var addRow = el.querySelector('.cbi-section-create') || el;
 			var actionRow = E('div', {
-				'style': 'display:flex; align-items:center; width:100%; position:relative;'
+				'style': 'display:flex; align-items:center; width:100%; box-sizing:border-box; clear:both;'
 			});
 			var secondaryTools = E('div', {
 				'style': 'display:flex; align-items:center; gap:10px;'
@@ -870,9 +871,9 @@ return baseclass.extend({
 			}, _('Restore'));
 			tools.appendChild(restoreBtn);
 			actionRow.appendChild(tools);
-			el.appendChild(actionRow);
-			tools.style.position = 'absolute';
-			tools.style.right = '0';
+			addRow.appendChild(actionRow);
+			secondaryTools.style.marginRight = 'auto';
+			tools.style.marginLeft = 'auto';
 			return el;
 		};
 		s.handleAdd = function(ev, name) {

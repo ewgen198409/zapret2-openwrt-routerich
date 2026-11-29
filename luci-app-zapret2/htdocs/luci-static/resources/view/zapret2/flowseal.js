@@ -91,6 +91,75 @@ function isBuiltinBlob(alias) {
 		/^0x[0-9A-Fa-f]+$/.test(alias) || /^zero\d*$/.test(alias);
 }
 
+function emptyOptions() {
+	return {
+		name: null, port: '', protocol: [], hostlist: [], hostlist_exclude: [],
+		ipset_exclude: [], script: [], imports: [], blobs: {}
+	};
+}
+
+function mergeOptions(dst, src) {
+	if (src.name) dst.name = src.name;
+	if (src.port) dst.port = src.port;
+	src.protocol.forEach(function(p) { if (dst.protocol.indexOf(p) < 0) dst.protocol.push(p); });
+	['hostlist', 'hostlist_exclude', 'ipset_exclude'].forEach(function(key) {
+		src[key].forEach(function(v) { if (dst[key].indexOf(v) < 0) dst[key].push(v); });
+	});
+	src.script.forEach(function(line) { dst.script.push(line); });
+	Object.keys(src.blobs).forEach(function(b) { dst.blobs[b] = true; });
+	return dst;
+}
+
+function processBatTokens(tokens, log) {
+	var opt = emptyOptions();
+	tokens.forEach(function(t) {
+		if (/^--name=/.test(t)) { opt.name = t.replace(/^--name=/, ''); return; }
+		if (/^--filter-tcp=/.test(t)) {
+			opt.port = t.replace(/^--filter-tcp=/, ''); opt.protocol.push('tcp'); return;
+		}
+		if (/^--filter-udp=/.test(t)) {
+			opt.port = opt.port || t.replace(/^--filter-udp=/, ''); opt.protocol.push('udp'); return;
+		}
+		if (/^--hostlist=/.test(t)) {
+			var sec = LIST_MAP[basename(t.replace(/^--hostlist=/, ''))];
+			if (sec) opt.hostlist.push(sec); else log('unknown hostlist: ' + basename(t.replace(/^--hostlist=/, '')));
+			return;
+		}
+		if (/^--hostlist-exclude=/.test(t)) {
+			var sec2 = LIST_MAP[basename(t.replace(/^--hostlist-exclude=/, ''))];
+			if (sec2) opt.hostlist_exclude.push(sec2); else log('unknown hostlist-exclude: ' + basename(t.replace(/^--hostlist-exclude=/, '')));
+			return;
+		}
+		if (/^--ipset-exclude=/.test(t)) {
+			var sec3 = LIST_MAP[basename(t.replace(/^--ipset-exclude=/, ''))];
+			if (sec3) opt.ipset_exclude.push(sec3); else log('unknown ipset-exclude: ' + basename(t.replace(/^--ipset-exclude=/, '')));
+			return;
+		}
+		if (/^--template=/.test(t))
+			return;
+		if (/^--import=/.test(t)) {
+			opt.imports.push(t.replace(/^--import=/, '')); return;
+		}
+		if (/^--lua-init=/.test(t) || /^--lua-desync=[^:]+:/.test(t) && /blobs\.lua/.test(t)) {
+			log('skipped Windows-only lua option: ' + t); return;
+		}
+		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
+			return;
+		var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
+			if (isBuiltinBlob(alias)) {
+				log('built-in blob: ' + alias + ' (no download)');
+				return 'blob=' + alias;
+			}
+			var file = BLOB_ALIASES[alias] || alias;
+			if (!/\.bin$/i.test(file)) file += '.bin';
+			opt.blobs[file] = true;
+			return 'blob=' + blobSectionName(file);
+		});
+		opt.script.push(replaced);
+	});
+	return opt;
+}
+
 // Pure parser, exported for tests as well.
 function parseBat(text, log) {
 	log = log || function() {};
@@ -98,85 +167,84 @@ function parseBat(text, log) {
 		.replace(/\^[ \t]*\n/g, ' ')
 		.split('\n').map(function(line) { return line.trim(); })
 		.filter(function(line) {
-			return line && !/^(?:@?echo(?:\s|$)|chcp(?:\s|$)|cd(?:\s|$)|call(?:\s|$)|set(?:\s|$)|exit(?:\s|$)|start(?:\s|$)|title(?:\s|$)|color(?:\s|$)|cls(?:\s|$)|pause(?:\s|$)|::|rem(?:\s|$))/i.test(line);
+			return line && !/^(?:@?echo(?:\s|:|=|\.|\(|$)|chcp(?:\s|$)|cd(?:\s|$)|call(?:\s|$)|set(?:\s|$)|exit(?:\s|$)|start(?:\s|$)|title(?:\s|$)|color(?:\s|$)|cls(?:\s|$)|pause(?:\s|$)|::|rem(?:\s|$))/i.test(line);
 		})
 		.join('\n');
-	var blocks = joined.split(/--new\b/);
-	var strategies = [];
-	var neededBlobs = {};
+	var blocks = joined.split(/--new\b/).map(splitArgs);
+	var templateTokens = {};
+	var strategyTokens = [];
 
-	blocks.forEach(function(block) {
-		var tokens = splitArgs(block);
-		var name = null, port = '', protocol = [];
-		var hostlist = [], hostlist_exclude = [], ipset_exclude = [];
-		var script = [];
-		for (var i = 0; i < tokens.length; i++) {
-			var t = tokens[i];
-			if (/^--name=/.test(t)) { name = t.replace(/^--name=/, ''); continue; }
-			if (/^--filter-tcp=/.test(t)) { port = t.replace(/^--filter-tcp=/, ''); protocol.push('tcp'); continue; }
-			if (/^--filter-udp=/.test(t)) { port = port || t.replace(/^--filter-udp=/, ''); protocol.push('udp'); continue; }
-			if (/^--hostlist=/.test(t)) {
-				var sec = LIST_MAP[basename(t.replace(/^--hostlist=/, ''))];
-				if (sec) hostlist.push(sec); else log('unknown hostlist: ' + basename(t.replace(/^--hostlist=/, '')));
-				continue;
-			}
-			if (/^--hostlist-exclude=/.test(t)) {
-				var sec2 = LIST_MAP[basename(t.replace(/^--hostlist-exclude=/, ''))];
-				if (sec2) hostlist_exclude.push(sec2); else log('unknown hostlist-exclude: ' + basename(t.replace(/^--hostlist-exclude=/, '')));
-				continue;
-			}
-			if (/^--ipset-exclude=/.test(t)) {
-				var sec3 = LIST_MAP[basename(t.replace(/^--ipset-exclude=/, ''))];
-				if (sec3) ipset_exclude.push(sec3); else log('unknown ipset-exclude: ' + basename(t.replace(/^--ipset-exclude=/, '')));
-				continue;
-			}
-			if (/^--lua-init=/.test(t) || /^--lua-desync=[^:]+:/.test(t) && /blobs\.lua/.test(t)) {
-				log('skipped Windows-only lua option: ' + t);
-				continue;
-			}
-			if (/^--wf-tcp|^--wf-udp|^--import=|^--template=|^--new$/.test(t))
-				continue;
-			var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
-				if (isBuiltinBlob(alias)) {
-					log('built-in blob: ' + alias + ' (no download)');
-					return 'blob=' + alias;
-				}
-				var file = BLOB_ALIASES[alias] || alias;
-				if (!/\.bin$/i.test(file)) file += '.bin';
-				neededBlobs[file] = true;
-				return 'blob=' + blobSectionName(file);
-			});
-			script.push(replaced);
+	// Templates are defined in blocks without --name; collect them first so
+	// --import can reference templates declared later in the file as well.
+	blocks.forEach(function(tokens) {
+		var template = null, hasName = false;
+		tokens.forEach(function(t) {
+			if (/^--template=/.test(t)) template = t.replace(/^--template=/, '');
+			if (/^--name=/.test(t)) hasName = true;
+		});
+		if (template && !hasName) {
+			templateTokens[template] = tokens;
+			log('registered template ' + template);
+		} else {
+			strategyTokens.push(tokens);
 		}
-		if (!name && script.length === 0)
+	});
+
+	var templateCache = {};
+	function resolveTemplate(name, seen) {
+		if (templateCache[name]) return templateCache[name];
+		if (!templateTokens[name]) {
+			log('unknown template: ' + name);
+			return emptyOptions();
+		}
+		if (seen[name]) {
+			log('template loop: ' + name);
+			return emptyOptions();
+		}
+		seen[name] = true;
+		var opt = processBatTokens(templateTokens[name], log);
+		var merged = emptyOptions();
+		opt.imports.forEach(function(im) { mergeOptions(merged, resolveTemplate(im, seen)); });
+		mergeOptions(merged, opt);
+		delete seen[name];
+		templateCache[name] = merged;
+		return merged;
+	}
+
+	var strategies = [];
+	strategyTokens.forEach(function(tokens) {
+		var opt = processBatTokens(tokens, log);
+		var merged = emptyOptions();
+		opt.imports.forEach(function(im) { mergeOptions(merged, resolveTemplate(im, {})); });
+		mergeOptions(merged, opt);
+
+		if (!merged.name && merged.script.length === 0)
 			return;
-		if (!name) {
+		if (!merged.name) {
 			log('skipped block without --name (not a strategy)');
 			return;
 		}
-		if (/gamefilter|discord|\bip\b/i.test(name)) {
-			log('skipped excluded strategy: ' + name);
+		if (/gamefilter|discord|\bip\b/i.test(merged.name)) {
+			log('skipped excluded strategy: ' + merged.name);
 			return;
 		}
-		if (/%/.test(port)) {
-			log('skipped strategy with unresolved port variable: ' + port);
+		if (/%/.test(merged.port)) {
+			log('skipped strategy with unresolved port variable: ' + merged.port);
 			return;
 		}
-		if (!name) name = 'flowseal_' + (strategies.length + 1);
-		var safeName = name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^([0-9])/, 's$1');
+		var safeName = merged.name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^([0-9])/, 's$1');
 		strategies.push({
 			name: safeName,
-			port: port || '443',
-			protocol: protocol.length ? protocol : ['tcp'],
+			port: merged.port || '443',
+			protocol: merged.protocol.length ? merged.protocol : ['tcp'],
 			filter_l3: ['ipv4'],
-			filter_l7: protocol.indexOf('udp') !== -1 && protocol.indexOf('tcp') === -1 ? [] : ['tls'],
-			hostlist: hostlist,
-			hostlist_exclude: hostlist_exclude,
-			ipset_exclude: ipset_exclude,
-			script: script.join('\n'),
-			blobs: Object.keys(neededBlobs)
+			filter_l7: merged.protocol.indexOf('udp') !== -1 && merged.protocol.indexOf('tcp') === -1 ? [] : ['tls'],
+			hostlist: merged.hostlist,
+			hostlist_exclude: merged.hostlist_exclude,
+			ipset_exclude: merged.ipset_exclude,
+			script: merged.script.join('\n'),
+			blobs: Object.keys(merged.blobs)
 		});
-		neededBlobs = {};
 	});
 	return strategies;
 }
