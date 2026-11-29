@@ -6,6 +6,13 @@
 
 var GH_TREE = 'https://api.github.com/repos/Flowseal/zapret-discord-youtube/git/trees/main?recursive=1';
 var GH_RAW = 'https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/';
+var JSDELIVR_META = 'https://data.jsdelivr.com/v1/package/gh/Flowseal/zapret-discord-youtube@main';
+var RAW_MIRRORS = [
+	function(path) { return GH_RAW + encodeURI(path); },
+	function(path) { return 'https://cdn.jsdelivr.net/gh/Flowseal/zapret-discord-youtube@main/' +
+		encodeURI(path).replace(/\./g, '%2E'); },
+	function(path) { return 'https://raw.githack.com/Flowseal/zapret-discord-youtube/main/' + encodeURI(path); }
+];
 var TMP_TREE = '/tmp/flowseal_tree.json';
 var TMP_BAT = '/tmp/flowseal_strategy.bat';
 var FAKE_DIR = '/opt/zapret2/files/fake';
@@ -46,7 +53,10 @@ var LIST_MAP = {
 	'list-google.txt': 'list_hosts_youtube',
 	'list-exclude.txt': 'list_hosts_user_exclude',
 	'ipset-exclude.txt': 'list_zapret_ip_exclude',
-	'ipset-all.txt': 'list_zapret_ip_exclude'
+	'ipset-all.txt': 'list_zapret_ip_exclude',
+	'list-general-user.txt': 'list_hosts_user',
+	'list-exclude-user.txt': 'list_hosts_user_exclude',
+	'ipset-exclude-user.txt': 'list_zapret_ip_exclude'
 };
 
 function splitArgs(str) {
@@ -74,6 +84,11 @@ function basename(value) {
 
 function blobSectionName(file) {
 	return 'blob_' + file.replace(/\.bin$/i, '').replace(/[^A-Za-z0-9]/g, '_');
+}
+
+function isBuiltinBlob(alias) {
+	return /^fake_default_(tls|http|quic)$/.test(alias) ||
+		/^0x[0-9A-Fa-f]+$/.test(alias) || /^zero\d*$/.test(alias);
 }
 
 // Pure parser, exported for tests as well.
@@ -122,6 +137,10 @@ function parseBat(text, log) {
 			if (/^--wf-tcp|^--wf-udp|^--import=|^--template=|^--new$/.test(t))
 				continue;
 			var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
+				if (isBuiltinBlob(alias)) {
+					log('built-in blob: ' + alias + ' (no download)');
+					return 'blob=' + alias;
+				}
 				var file = BLOB_ALIASES[alias] || alias;
 				if (!/\.bin$/i.test(file)) file += '.bin';
 				neededBlobs[file] = true;
@@ -164,6 +183,50 @@ function fetchText(url, tmp, log) {
 		});
 }
 
+function fetchFile(path, tmp, log) {
+	var chain = Promise.reject(new Error('no mirror tried'));
+	RAW_MIRRORS.forEach(function(makeUrl) {
+		chain = chain.catch(function(prevErr) {
+			var url = makeUrl(path);
+			log('trying ' + url);
+			return fetchText(url, tmp, log).catch(function(e) {
+				log('mirror failed: ' + url + ' (' + (e && e.message || e) + ')');
+				throw e;
+			});
+		});
+	});
+	return chain;
+}
+
+function collectJsdelivr(files, prefix, out) {
+	(files || []).forEach(function(f) {
+		var full = prefix + f.name;
+		if (f.type === 'directory')
+			collectJsdelivr(f.files, full + '/', out);
+		else
+			out.push(full);
+	});
+}
+
+function fetchStrategyList(log) {
+	return fetchText(GH_TREE, TMP_TREE, log).then(function(text) {
+		var data = JSON.parse(text);
+		var names = (data.tree || []).map(function(x) { return x.path; })
+			.filter(function(p) { return /^general.*\\.bat$/.test(p); }).sort();
+		if (!names.length) throw new Error('no general*.bat in GitHub tree');
+		return names;
+	}).catch(function(e) {
+		log('GitHub API failed, trying jsDelivr: ' + (e && e.message || e));
+		return fetchText(JSDELIVR_META, TMP_TREE, log).then(function(text) {
+			var out = [];
+			collectJsdelivr(JSON.parse(text).files, '', out);
+			var names = out.filter(function(p) { return /^general.*\\.bat$/.test(p); }).sort();
+			if (!names.length) throw new Error('no general*.bat in jsDelivr tree');
+			return names;
+		});
+	});
+}
+
 function uniqueSection(name) {
 	var base = name, n = 1;
 	while (uci.get('zapret2', name)) {
@@ -182,7 +245,7 @@ function applyStrategies(files, map, log) {
 		var chain = Promise.resolve();
 		files.forEach(function(path) {
 			chain = chain.then(function() {
-				return fetchText(GH_RAW + encodeURI(path), TMP_BAT, log).then(function(text) {
+				return fetchFile(path, TMP_BAT, log).then(function(text) {
 					log('parsing ' + path);
 					var parsed = parseBat(text, log);
 					log('  found ' + parsed.length + ' strategy(ies)');
@@ -201,13 +264,9 @@ function applyStrategies(files, map, log) {
 			if (filesPresent[file]) return;
 			chain = chain.then(function() {
 				log('downloading missing blob ' + file);
-				return fs.exec('/usr/bin/curl', [
-					'-sSL', '--fail', '--max-time', '30', '-o', FAKE_DIR + '/' + file,
-					GH_RAW + 'bin/' + encodeURIComponent(file)
-				]).then(function(res) {
-					if (res.code !== 0) throw new Error('cannot download blob ' + file);
-					filesPresent[file] = true;
-				});
+				return fetchFile('bin/' + file, '/tmp/flowseal_blob.bin', log)
+					.then(function(data) { return fs.write(FAKE_DIR + '/' + file, data); })
+					.then(function() { filesPresent[file] = true; });
 			});
 		});
 		return chain;
@@ -280,10 +339,7 @@ function openFlowsealModal(map) {
 		])
 	], 'cbi-modal');
 
-	fetchText(GH_TREE, TMP_TREE, log).then(function(text) {
-		var data = JSON.parse(text);
-		var names = (data.tree || []).map(function(x) { return x.path; })
-			.filter(function(p) { return /^general.*\.bat$/.test(p); }).sort();
+	fetchStrategyList(log).then(function(names) {
 		if (!names.length) throw new Error('no general*.bat found in Flowseal repository');
 		listEl.innerHTML = '';
 		names.forEach(function(path, i) {
