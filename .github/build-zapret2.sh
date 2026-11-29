@@ -53,9 +53,13 @@ stage_base() {
 	install -Dm755 "$EMB/blockcheck2.sh" "$D/$ZD/blockcheck2.sh"
 	mkdir -p "$D/$ZD/init.d"; cp -a "$EMB/init.d/." "$D/$ZD/init.d/"
 
-	# --- Routerich management layer overlay ---
-	mkdir -p "$D/opt"
-	cp -a "$OVERLAY/opt/." "$D/opt/"
+	# --- our runtime layer (merged into the zapret2 source root) ---
+	mkdir -p "$D/$ZD"
+	for item in blockcheck2.d blockcheck2.sh common config defaults domain-test.sh \
+		files init.d ipset lua payloadgen reset-defaults.sh tcp16.json \
+		THIRD_PARTY_NOTICES.md tools whitelist_sni.txt zapret2-finder zapret2-payloadgen; do
+		[ -e "$OVERLAY/$item" ] && cp -a "$OVERLAY/$item" "$D/$ZD/"
+	done
 	# never let the aarch64 blobs from the vendor package leak into other builds
 	rm -f "$D/$ZD/nfq2/nfqws2" "$D/$ZD/ip2net/ip2net" "$D/$ZD/mdig/mdig"
 	install -Dm755 "$BINDIR/nfqws2" "$D/$ZD/nfq2/nfqws2"
