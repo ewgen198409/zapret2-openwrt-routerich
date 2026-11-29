@@ -41,6 +41,12 @@ for arch in $ARCHES; do
 
 	head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder wrapper missing"
 	file "$work/opt/zapret2/finder-lib/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder helper binary missing"
+	for flag in --preset --tcp16 --strategy-jobs; do
+		if ! strings "$work/opt/zapret2/finder-lib/zapret2-finder" 2>/dev/null | grep -F -- "$flag" >/dev/null; then
+			fail "$arch: finder missing $flag support"
+		fi
+	done
+	grep -q "FILTER_FLAGS='0'" "$work/opt/zapret2/zapret2-finder" || fail "$arch: finder flags must pass through"
 	grep -q '@FILTER_FLAGS@' "$work/opt/zapret2/zapret2-finder" && fail "$arch: finder wrapper not configured"
 	grep -q 'finder progress' "$work/opt/zapret2/zapret2-finder" || fail "$arch: finder progress logging missing"
 	head -1 "$work/opt/zapret2/zapret2-payloadgen" | grep -q '/bin/sh' || fail "$arch: payloadgen tab must be hidden"

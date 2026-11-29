@@ -29,9 +29,11 @@
   `patch-apply/revert`). Работает на любой архитектуре;
 - `helpers/aarch64/zapret2-finder.bin` — finder из пакета Routerich: понимает все
   флаги нашего LuCI, включая `--tcp16` и `--preset`;
-- `helpers/x86_64/`, `helpers/mipsel_24kc/` — finder от `alex0310/zapret2-openwrt`
-  (MIT, версия 1.0.1-r1). `helpers/generic/zapret2-finder` — обёртка, отсекающая
-  неподдерживаемые этой версией флаги `--tcp16`, `--preset`, `--strategy-jobs`;
+- `finder-src/` — патченый Rust-исходник finder-а (база: `alex0310/zapret2-openwrt`, MIT):
+  добавлены `--preset`, `--tcp16`, `--strategy-jobs` (параллельные воркеры),
+  исправлен путь файла результатов; `scripts/build-finder.sh` собирает бинарники;
+- `helpers/x86_64/`, `helpers/mipsel_24kc/` — собранные из этого исходника finder-ы;
+  `helpers/generic/zapret2-finder` — обёртка: progress-лог каждые 15 с и `--device-check`;
 - `helpers/generic/zapret2-payloadgen` — заглушка: генератор блобов не имеет
   открытого исходника и не используется ни на одной архитектуре, поэтому LuCI
   сам скрывает вкладку. Готовые блоб-файлы из пакета остаются на месте. Классический
@@ -80,9 +82,20 @@ apk add --allow-untrusted zapret2_<arch>.apk luci-app-zapret2.apk
 ## Ограничения
 
 - Вкладка «Генератор полезной нагрузки» скрыта на всех архитектурах.
-- Вкладка «Поиск стратегий» работает везде, но на `x86_64`/`mipsel_24kc`
-  используется более старый helper: режимы `tcp16` и `preset` откатываются
-  к встроенному набору стратегий. На `aarch64_cortex-a53` доступны все режимы.
+- Все режимы «Поиска стратегий» (`builtin`, 5 пресетов, `tcp16`, свои домены,
+  тест стратегии) работают на всех трёх архитектурах. На `aarch64` используется
+  бинарник Routerich, на `x86_64`/`mipsel` — собранный из `finder-src/`.
+
+## Пересборка finder-а
+
+```sh
+# x86_64 (нужен nightly-2026-10-11 + rust-src)
+bash scripts/build-finder.sh
+
+# mipsel_24kc (дополнительно нужен SDK OpenWrt 24.10.5 ramips/mt76x8)
+SDK=/path/to/openwrt-sdk/staging_dir/toolchain-mipsel_24kc_gcc-13.3.0_musl \
+  bash scripts/build-finder.sh
+```
 
 ## Источники и лицензии
 

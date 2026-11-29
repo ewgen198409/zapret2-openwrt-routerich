@@ -7,3 +7,4 @@ emb.tar.gz
 apk-tools-src/
 __pycache__/
 *.pyc
+finder-src/target/
