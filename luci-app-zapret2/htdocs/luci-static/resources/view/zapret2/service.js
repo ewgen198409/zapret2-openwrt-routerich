@@ -817,24 +817,29 @@ return baseclass.extend({
 		s.renderSectionAdd = function(extra_class) {
 			var el = form.GridSection.prototype.renderSectionAdd.apply(this, arguments);
 			var sectionMap = this.map;
+			var actionRow = E('div', {
+				'style': 'display:flex; align-items:center; width:100%;'
+			});
+			var secondaryTools = E('div', {
+				'style': 'display:flex; align-items:center; gap:10px;'
+			});
 			var blobsBtn = E('button', {
 				'class': 'btn cbi-button',
-				'style': 'margin-left: 10px;',
 				'click': function(ev) {
 					ev.preventDefault();
 					renderBlobsModal();
 				}
 			}, _('Blobs'));
-			el.appendChild(blobsBtn);
+			secondaryTools.appendChild(blobsBtn);
 			var luaBtn = E('button', {
 				'class': 'btn cbi-button',
-				'style': 'margin-left: 10px;',
 				'click': function(ev) {
 					ev.preventDefault();
 					renderLuaModal(sectionMap);
 				}
 			}, _('Lua'));
-			el.appendChild(luaBtn);
+			secondaryTools.appendChild(luaBtn);
+			actionRow.appendChild(secondaryTools);
 			var tools = E('div', { 'style': 'display:flex; gap:6px; margin-left:auto;' });
 			var flowsealBtn = E('button', {
 				'class': 'btn cbi-button cbi-button-action',
@@ -864,7 +869,8 @@ return baseclass.extend({
 				}
 			}, _('Restore'));
 			tools.appendChild(restoreBtn);
-			el.appendChild(tools);
+			actionRow.appendChild(tools);
+			el.appendChild(actionRow);
 			return el;
 		};
 		s.handleAdd = function(ev, name) {
