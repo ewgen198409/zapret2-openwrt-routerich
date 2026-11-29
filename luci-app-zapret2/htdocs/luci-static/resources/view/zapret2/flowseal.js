@@ -201,18 +201,24 @@ function fetchFile(path, tmp, log) {
 function collectJsdelivr(files, prefix, out) {
 	(files || []).forEach(function(f) {
 		var full = prefix + f.name;
-		if (f.type === 'directory')
+		if (f.type === 'directory' || Array.isArray(f.files))
 			collectJsdelivr(f.files, full + '/', out);
 		else
 			out.push(full);
 	});
 }
 
+function isGeneralBat(path) {
+	var filename = String(path).replace(/\\/g, '/').split('/').pop();
+	return /^general.*\.bat$/i.test(filename);
+}
+
 function fetchStrategyList(log) {
 	return fetchText(GH_TREE, TMP_TREE, log).then(function(text) {
 		var data = JSON.parse(text);
-		var names = (data.tree || []).map(function(x) { return x.path; })
-			.filter(function(p) { return /^general.*\\.bat$/.test(p); }).sort();
+		var names = (data.tree || []).filter(function(x) {
+			return x.type === 'blob' && isGeneralBat(x.path);
+		}).map(function(x) { return x.path; }).sort();
 		if (!names.length) throw new Error('no general*.bat in GitHub tree');
 		return names;
 	}).catch(function(e) {
@@ -220,7 +226,7 @@ function fetchStrategyList(log) {
 		return fetchText(JSDELIVR_META, TMP_TREE, log).then(function(text) {
 			var out = [];
 			collectJsdelivr(JSON.parse(text).files, '', out);
-			var names = out.filter(function(p) { return /^general.*\\.bat$/.test(p); }).sort();
+			var names = out.filter(isGeneralBat).sort();
 			if (!names.length) throw new Error('no general*.bat in jsDelivr tree');
 			return names;
 		});
