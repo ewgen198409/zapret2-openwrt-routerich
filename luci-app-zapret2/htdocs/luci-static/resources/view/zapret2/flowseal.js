@@ -98,7 +98,7 @@ function parseBat(text, log) {
 		.replace(/\^[ \t]*\n/g, ' ')
 		.split('\n').map(function(line) { return line.trim(); })
 		.filter(function(line) {
-			return line && !/^(@echo|chcp|cd |call |set |echo|exit)/i.test(line);
+			return line && !/^(?:@?echo(?:\s|$)|chcp(?:\s|$)|cd(?:\s|$)|call(?:\s|$)|set(?:\s|$)|exit(?:\s|$)|start(?:\s|$)|title(?:\s|$)|color(?:\s|$)|cls(?:\s|$)|pause(?:\s|$)|::|rem(?:\s|$))/i.test(line);
 		})
 		.join('\n');
 	var blocks = joined.split(/--new\b/);
@@ -150,6 +150,14 @@ function parseBat(text, log) {
 		}
 		if (!name && script.length === 0)
 			return;
+		if (!name) {
+			log('skipped block without --name (not a strategy)');
+			return;
+		}
+		if (/gamefilter|discord|\bip\b/i.test(name)) {
+			log('skipped excluded strategy: ' + name);
+			return;
+		}
 		if (/%/.test(port)) {
 			log('skipped strategy with unresolved port variable: ' + port);
 			return;

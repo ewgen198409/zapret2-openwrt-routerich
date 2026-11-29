@@ -836,6 +836,8 @@ return baseclass.extend({
 			}, _('Lua'));
 			el.appendChild(luaBtn);
 			var tools = E('div', { 'style': 'display:flex; gap:6px; margin-left:auto;' });
+			el.style.display = 'flex';
+			el.style.alignItems = 'center';
 			var flowsealBtn = E('button', {
 				'class': 'btn cbi-button cbi-button-action',
 				'style': 'margin-left: 10px;',
