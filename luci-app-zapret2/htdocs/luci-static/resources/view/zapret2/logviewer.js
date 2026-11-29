@@ -86,7 +86,20 @@ function createLogViewer(options) {
 		var lineCount = state.loaded ? tailLines : initialLines;
 		state.inflight = true;
 
-		return fs.exec_direct('/usr/bin/tail', ['-n', String(lineCount), options.path], 'text').then(function(content) {
+		return L.resolveDefault(fs.stat(options.path), null).then(function(stat) {
+			if (!stat) {
+				state.tail = [];
+				state.loaded = false;
+				if (state.container)
+					state.container.replaceChildren(placeholder());
+				return { code: 0, stdout: '' };
+			}
+			return fs.exec('/usr/bin/tail', ['-n', String(lineCount), options.path]);
+		}).then(function(res) {
+			if (res && res.code !== 0)
+				throw new Error(res.stderr || _('Unable to read log'));
+
+			var content = (res && res.stdout) || '';
 			if (epoch !== state.epoch || container !== state.container)
 				return;
 

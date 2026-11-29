@@ -5,7 +5,7 @@
 
 Движок берётся из [bol-van/zapret2](https://github.com/bol-van/zapret2) (через
 репозиторий [1andrevich/zapret2-openwrt](https://github.com/1andrevich/zapret2-openwrt)),
-а обвязка и веб-интерфейс — из пакетов Routerich `1.0.7-r2`.
+а обвязка и веб-интерфейс — из пакетов Routerich `1.0.8-r8`.
 
 ## Поддерживаемые архитектуры
 

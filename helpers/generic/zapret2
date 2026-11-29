@@ -107,7 +107,7 @@ case "$cmd" in
 	-h|--help|help)       usage ;;
 	status)               cmd_status ;;
 	genconfig)            shift; exec "$UCI2CONFIG" "$@" ;;
-	reset)                [ -f "$DEFAULTS" ] || exit 1; uci import zapret2 < "$DEFAULTS" && uci commit zapret2 ;;
+	reset)                [ -f "$DEFAULTS" ] || exit 1; uci -q revert zapret2; uci import zapret2 < "$DEFAULTS" && uci commit zapret2 && "$UCI2CONFIG" >/dev/null 2>&1 ;;
 	dump)                 cmd_dump ;;
 	patch-apply|patch-revert) exit 0 ;;
 	scripts)

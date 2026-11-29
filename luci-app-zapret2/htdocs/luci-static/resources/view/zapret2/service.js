@@ -751,22 +751,7 @@ function renderSettingsSection() {
 	var container = E('div', { 'class': 'cbi-section', 'style': 'margin-top: 2em;' }, [
 		E('h3', {}, _('Settings')),
 		grid,
-		E('div', { 'style': 'margin-top: 1em; margin-bottom: 1em;' }, [
-			E('button', {
-				'class': 'btn cbi-button cbi-button-reset',
-				'click': function() {
-					if (!confirm(_('Reset all settings to package defaults? Current configuration will be lost.'))) {
-						return;
-					}
-					fs.exec('/opt/zapret2/reset-defaults.sh')
-						.then(function() {
-							window.location.reload();
-						}).catch(function(err) {
-							ui.addNotification(null, E('p', _('Failed to reset:') + ' ' + err.message), 'error');
-						});
-				}
-			}, _('Reset to Defaults'))
-		])
+		E('div', { 'style': 'margin-top: 1em;' })
 	]);
 
 	return container;

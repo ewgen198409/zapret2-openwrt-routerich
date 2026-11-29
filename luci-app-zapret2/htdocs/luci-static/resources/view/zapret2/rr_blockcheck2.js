@@ -98,7 +98,6 @@ var FINDER_FIELDS = [
 	['rf_fake_repeats', 'fake_repeats', '1'],
 	['rf_max_found', 'max_found', '0'],
 	['rf_verbose', 'verbose', '0'],
-	['rf_debug', 'debug', '0'],
 	['rf_simulate', 'simulate', '0'],
 	['rf_extra_pre', 'extra_pre', ''],
 	['rf_extra_post', 'extra_post', '']
@@ -339,7 +338,6 @@ function generateWrapper(wasRunning) {
 
 	// Verbose / Simulate
 	if (getFormValue('rf_verbose') === '1') args.push('--verbose');
-	if (getFormValue('rf_debug') === '1') args.push('--debug');
 	if (getFormValue('rf_simulate') === '1') args.push('--simulate');
 
 	// Extra pre/post
@@ -978,7 +976,6 @@ function renderFinderUI() {
 		cb('rf_curl_get', _('HTTPS GET'), false),
 		cb('rf_no_default_blob', _('Skip default blob'), false),
 		cb('rf_verbose', _('Verbose'), false),
-		cb('rf_debug', _('Debug nfqws2 logs'), false),
 		cb('rf_simulate', _('Simulate'), false),
 		cb('rf_no_sni', _('No SNI probe'), false),
 		E('div', { 'id': 'rf_option_fields', 'style': G4 + ' grid-column: 1 / -1;' }, [

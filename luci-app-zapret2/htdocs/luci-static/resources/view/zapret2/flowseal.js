@@ -96,7 +96,7 @@ function isBuiltinBlob(alias) {
 function emptyOptions() {
 	return {
 		name: null, port: '', protocol: [], hostlist: [], hostlist_exclude: [],
-		ipset_exclude: [], script: [], imports: [], blobs: {}
+		ipset_exclude: [], script: [], imports: [], blobs: {}, blobDefs: []
 	};
 }
 
@@ -108,6 +108,7 @@ function mergeOptions(dst, src) {
 		src[key].forEach(function(v) { if (dst[key].indexOf(v) < 0) dst[key].push(v); });
 	});
 	src.script.forEach(function(line) { dst.script.push(line); });
+	src.blobDefs.forEach(function(d) { if (dst.blobDefs.indexOf(d) < 0) dst.blobDefs.push(d); });
 	Object.keys(src.blobs).forEach(function(b) { dst.blobs[b] = true; });
 	return dst;
 }
@@ -137,6 +138,11 @@ function processBatTokens(tokens, log) {
 			if (sec3) opt.ipset_exclude.push(sec3); else log('unknown ipset-exclude: ' + basename(t.replace(/^--ipset-exclude=/, '')));
 			return;
 		}
+		if (/^--blob=/.test(t)) {
+			if (opt.blobDefs.indexOf(t) < 0)
+				opt.blobDefs.push(t);
+			return;
+		}
 		if (/^--template=/.test(t))
 			return;
 		if (/^--import=/.test(t)) {
@@ -144,6 +150,11 @@ function processBatTokens(tokens, log) {
 		}
 		if (/^--lua-init=/.test(t) || /^--lua-desync=[^:]+:/.test(t) && /blobs\.lua/.test(t)) {
 			log('skipped Windows-only lua option: ' + t); return;
+		}
+		var desyncMatch = /^--lua-desync=([A-Za-z0-9_]+)/.exec(t);
+		if (desyncMatch && desyncMatch[1] === 'wssize_compensate') {
+			log('skipped unsupported desync: ' + desyncMatch[1]);
+			return;
 		}
 		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
 			return;
@@ -247,7 +258,8 @@ function parseBat(text, log) {
 			hostlist_exclude: merged.hostlist_exclude,
 			ipset_exclude: merged.ipset_exclude,
 			script: merged.script.join('\n'),
-			blobs: Object.keys(merged.blobs)
+			blobs: Object.keys(merged.blobs),
+			blobDefs: merged.blobDefs.slice()
 		});
 	});
 	return strategies;
@@ -270,6 +282,32 @@ function fetchFile(path, tmp, log) {
 			var url = makeUrl(path);
 			log('trying ' + url);
 			return fetchText(url, tmp, log).catch(function(e) {
+				log('mirror failed: ' + url + ' (' + (e && e.message || e) + ')');
+				throw e;
+			});
+		});
+	});
+	return chain;
+}
+
+// Blobs are binary; curl must write them directly to disk. Reading them
+// through fs.read()/fs.write() corrupts the payload.
+function downloadBinary(path, dest, log) {
+	var chain = Promise.reject(new Error('no mirror tried'));
+	RAW_MIRRORS.forEach(function(makeUrl) {
+		chain = chain.catch(function(prevErr) {
+			var url = makeUrl(path);
+			log('trying ' + url);
+			return fs.exec('/usr/bin/curl', [
+				'-sSL', '--fail', '--max-time', '30', '-o', dest, url
+			]).then(function(res) {
+				if (res.code !== 0)
+					throw new Error('download failed (curl ' + res.code + '): ' + url);
+				return fs.exec('/bin/chmod', ['644', dest]);
+			}).then(function(res) {
+				if (res && res.code !== 0)
+					throw new Error('chmod failed (' + res.code + '): ' + dest);
+			}).catch(function(e) {
 				log('mirror failed: ' + url + ' (' + (e && e.message || e) + ')');
 				throw e;
 			});
@@ -342,17 +380,31 @@ function applyStrategies(files, map, log) {
 		return chain;
 	}).then(function() {
 		if (!all.length) throw new Error('no strategies were parsed');
+		var defs = [];
+		all.forEach(function(s) {
+			s.blobDefs.forEach(function(d) { if (defs.indexOf(d) < 0) defs.push(d); });
+		});
+		if (defs.length) {
+			all[0].script = defs.join('\n') + '\n' + all[0].script;
+			log('registered ' + defs.length + ' inline blob definition(s)');
+		}
 		var needed = {};
 		all.forEach(function(s) { s.blobs.forEach(function(f) { needed[f] = true; }); });
 		var names = Object.keys(needed);
 		var chain = Promise.resolve();
 		names.forEach(function(file) {
-			if (filesPresent[file]) return;
+			var dest = FAKE_DIR + '/' + file;
 			chain = chain.then(function() {
-				log('downloading missing blob ' + file);
-				return fetchFile('bin/' + file, '/tmp/flowseal_blob.bin', log)
-					.then(function(data) { return fs.write(FAKE_DIR + '/' + file, data); })
-					.then(function() { filesPresent[file] = true; });
+				return L.resolveDefault(fs.stat(dest), null).then(function(stat) {
+					if (stat && stat.size >= 64) {
+						filesPresent[file] = true;
+						return;
+					}
+					log('downloading ' + (stat ? 'invalid' : 'missing') + ' blob ' + file);
+					return downloadBinary('bin/' + file, dest, log).then(function() {
+						filesPresent[file] = true;
+					});
+				});
 			});
 		});
 		return chain;

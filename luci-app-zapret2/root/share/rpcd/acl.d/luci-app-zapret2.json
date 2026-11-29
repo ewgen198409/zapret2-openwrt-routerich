@@ -303,6 +303,9 @@
 				"/bin/chmod": [
 					"exec"
 				],
+				"/usr/bin/tail": [
+					"exec"
+				],
 				"/opt/zapret2/backups/*": [
 					"read",
 					"write",

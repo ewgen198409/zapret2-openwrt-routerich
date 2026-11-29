@@ -36,16 +36,24 @@ function formatTitle(cfgname) {
 }
 
 function retrieveLogs() {
-	return fs.exec('/usr/bin/find', [
-		'/tmp/zapret2', '-maxdepth', '1', '-type', 'f', '-name', '*.log'
-	]).then(function(findResult) {
+	var autoLog = '/opt/zapret2/ipset/zapret_hosts_auto_debug.log';
+	return Promise.all([
+		fs.exec('/usr/bin/find', [
+			'/tmp/zapret2', '-maxdepth', '1', '-type', 'f', '-name', '*.log'
+		]),
+		L.resolveDefault(fs.stat(autoLog), null)
+	]).then(function(results) {
+		var findResult = results[0];
+		var autoStat = results[1];
 		var logdata = [];
 
-		logdata.push({
-			filename: '/opt/zapret2/ipset/zapret_hosts_auto_debug.log',
-			cfgname: 'autohostlist',
-			title: _('Autohostlist')
-		});
+		if (autoStat && autoStat.type === 'file') {
+			logdata.push({
+				filename: autoLog,
+				cfgname: 'autohostlist',
+				title: _('Autohostlist')
+			});
+		}
 
 		if (findResult.code === 0 && findResult.stdout) {
 			var logFiles = findResult.stdout.trim().split('\n').filter(function(f) {
