@@ -191,8 +191,9 @@ jobs:
             `luci-app-zapret2` package. On apk systems without our signature,
             use `apk add --allow-untrusted`.
 
-            On x86_64 and mipsel_24kc the optional strategy-finder and
-            payload-generator tabs are hidden; the classic blockcheck works everywhere.
+            The strategy finder works on all three architectures with every mode
+            (builtin, service presets, tcp16, custom domains, test strategy).
+            The payload generator tab is hidden everywhere: no open-source helper exists.
           files: |
             packages/*.ipk
             packages/*.apk
