@@ -35,6 +35,7 @@ for arch in $ARCHES; do
 		opt/zapret2/ipset/zapret_hosts_auto.txt \
 		opt/zapret2/ipset/zapret_hosts_user.txt \
 		opt/zapret2/blockcheck2.sh \
+		opt/zapret2/domain-test.sh \
 		usr/bin/zapret2; do
 		[ -f "$work/$f" ] || fail "$arch: missing $f"
 	done
@@ -78,7 +79,10 @@ for f in \
 	www/luci-static/resources/view/zapret2/app.js \
 	www/luci-static/resources/view/zapret2/service.js \
 	www/luci-static/resources/view/zapret2/scripts.js \
+	www/luci-static/resources/view/zapret2/domain_test.js \
 	www/luci-static/resources/view/zapret2/version.json \
+	usr/share/luci/menu.d/luci-app-zapret2-domain-test.json \
+	usr/share/rpcd/acl.d/luci-app-zapret2-domain-test.json \
 	usr/share/luci/menu.d/luci-app-zapret2.json \
 	usr/share/rpcd/acl.d/luci-app-zapret2.json \
 	usr/share/ucitrack/luci-app-zapret2.json; do
