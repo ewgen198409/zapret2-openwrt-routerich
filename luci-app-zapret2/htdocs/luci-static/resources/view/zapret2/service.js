@@ -818,7 +818,7 @@ return baseclass.extend({
 			var el = form.GridSection.prototype.renderSectionAdd.apply(this, arguments);
 			var sectionMap = this.map;
 			var actionRow = E('div', {
-				'style': 'display:flex; align-items:center; width:100%;'
+				'style': 'display:flex; align-items:center; width:100%; position:relative;'
 			});
 			var secondaryTools = E('div', {
 				'style': 'display:flex; align-items:center; gap:10px;'
@@ -871,8 +871,8 @@ return baseclass.extend({
 			tools.appendChild(restoreBtn);
 			actionRow.appendChild(tools);
 			el.appendChild(actionRow);
-			actionRow.style.justifyContent = 'space-between';
-			tools.style.marginLeft = 'auto';
+			tools.style.position = 'absolute';
+			tools.style.right = '0';
 			return el;
 		};
 		s.handleAdd = function(ev, name) {
