@@ -81,14 +81,17 @@ for f in \
 	www/luci-static/resources/view/zapret2/scripts.js \
 	www/luci-static/resources/view/zapret2/domain_test.js \
 	www/luci-static/resources/view/zapret2/version.json \
-	usr/share/luci/menu.d/luci-app-zapret2-domain-test.json \
-	usr/share/rpcd/acl.d/luci-app-zapret2-domain-test.json \
 	usr/share/luci/menu.d/luci-app-zapret2.json \
 	usr/share/rpcd/acl.d/luci-app-zapret2.json \
 	usr/share/ucitrack/luci-app-zapret2.json; do
 	[ -f "$work/$f" ] || fail "luci: missing $f"
 done
 grep -q "$VERSION" "$work/www/luci-static/resources/view/zapret2/version.json" || fail 'luci: version.json not updated'
+grep -q 'createDomainTestTab' "$work/www/luci-static/resources/view/zapret2/app.js" || fail 'luci: domain test tab not registered'
+grep -q 'domain-test.sh' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: domain test ACL missing'
+if [ -f "$work/usr/share/luci/menu.d/luci-app-zapret2-domain-test.json" ]; then
+	fail 'luci: standalone domain test menu must be removed'
+fi
 if command -v node >/dev/null 2>&1; then
 	for js in "$work"/www/luci-static/resources/view/zapret2/*.js; do
 		node --check "$js" || fail "luci: invalid JS $js"

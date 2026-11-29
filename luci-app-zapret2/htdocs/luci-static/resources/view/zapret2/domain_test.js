@@ -1,9 +1,22 @@
 'use strict';
 'require view';
+'require form';
 'require fs';
 'require ui';
 
 return view.extend({
+    createDomainTestTab: function(map) {
+        var self = this;
+        var s = map.section(form.TypedSection, '_domaintest_tab', _('Domain Test'));
+        s.anonymous = true;
+        s.addremove = false;
+        s.cfgsections = function() { return ['_domaintest']; };
+        var o = s.option(form.DummyValue, '_domaintest_ui', ' ');
+        o.rawhtml = true;
+        o.cfgvalue = function() { return ''; };
+        o.render = function() { return self.render(); };
+    },
+
     render: function() {
         var domainsInput = E('textarea', {
             'id': 'domains_input',

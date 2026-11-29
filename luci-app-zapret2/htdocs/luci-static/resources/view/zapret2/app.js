@@ -9,6 +9,7 @@
 'require view.zapret2.lists as listsTab';
 'require view.zapret2.autohostlist as autohostlistTab';
 'require view.zapret2.blockcheck as blockcheckTab';
+'require view.zapret2.domain_test as domainTestTab';
 'require view.zapret2.rr_blockcheck2 as finderTab';
 'require view.zapret2.payloadgen as payloadgenTab';
 'require view.zapret2.debuglog as debuglogTab';
@@ -54,6 +55,7 @@ function render(data) {
 		listsTab.createListsTab(m);
 		autohostlistTab.createAutohostlistTab(m);
 		blockcheckTab.createBlockcheckTab(m);
+		domainTestTab.createDomainTestTab(m);
 		if (_finderAvailable) {
 			finderTab.createFinderTab(m);
 		}
