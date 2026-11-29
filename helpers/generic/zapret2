@@ -80,18 +80,24 @@ cmd_scripts_apply() {
 cmd_dump() {
 	local line sec key val first=1
 	printf '{\n  "version": "%s",\n  "config": {' "$VERSION"
-	if command -v uci >/dev/null 2>&1; then
-		uci -q export zapret2 2>/dev/null | while IFS= read -r line; do
-			case "$line" in
-				config\ *) sec=$(echo "$line" | awk '{print $3}' | tr -d "'"); first=1 ;;
-				option\ *) key=$(echo "$line" | awk '{print $2}' | tr -d "'")
-				           val=$(echo "$line" | sed -E "s/^[[:space:]]*option[[:space:]]+[^[:space:]]+[[:space:]]+'?(.*?)'?[[:space:]]*$/\1/")
-				           [ "$first" -eq 1 ] || printf ','
-				           first=0
-				           printf '\n    "%s": "%s"' "$(json_escape "$key")" "$(json_escape "$val")" ;;
-			esac
-		done
-	fi
+	while IFS= read -r raw; do
+		line=$(printf '%s' "$raw" | sed 's/^[[:space:]]*//')
+		case "$line" in
+			config\ *)
+				sec=$(printf '%s' "$line" | awk '{print $3}' | tr -d "'")
+				;;
+			option\ *)
+				[ "$sec" = 'main' ] || continue
+				key=$(printf '%s' "$line" | awk '{print $2}' | tr -d "'")
+				val=$(printf '%s' "$line" | sed -E "s/^[[:space:]]*option[[:space:]]+[^[:space:]]+[[:space:]]+//; s/^'//; s/'$//")
+				[ "$first" -eq 1 ] || printf ','
+				first=0
+				printf '\n    "%s": "%s"' "$(json_escape "$key")" "$(json_escape "$val")"
+				;;
+		esac
+	done <<EOF
+$(uci -q export zapret2 2>/dev/null)
+EOF
 	printf '\n  }\n}\n'
 }
 

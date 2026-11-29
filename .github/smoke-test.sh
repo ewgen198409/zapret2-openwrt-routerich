@@ -32,6 +32,8 @@ for arch in $ARCHES; do
 		opt/zapret2/nfq2/nfqws2 \
 		opt/zapret2/mdig/mdig \
 		opt/zapret2/lua/zapret-lib.lua \
+		opt/zapret2/ipset/zapret_hosts_auto.txt \
+		opt/zapret2/ipset/zapret_hosts_user.txt \
 		opt/zapret2/blockcheck2.sh \
 		usr/bin/zapret2; do
 		[ -f "$work/$f" ] || fail "$arch: missing $f"
