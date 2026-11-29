@@ -80,6 +80,7 @@ for f in \
 	www/luci-static/resources/view/zapret2/service.js \
 	www/luci-static/resources/view/zapret2/scripts.js \
 	www/luci-static/resources/view/zapret2/domain_test.js \
+	www/luci-static/resources/view/zapret2/flowseal.js \
 	www/luci-static/resources/view/zapret2/version.json \
 	usr/share/luci/menu.d/luci-app-zapret2.json \
 	usr/share/rpcd/acl.d/luci-app-zapret2.json \
@@ -91,6 +92,8 @@ grep -q 'createDomainTestTab' "$work/www/luci-static/resources/view/zapret2/app.
 grep -q 'domain-test.sh' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: domain test ACL missing'
 grep -q 'renderStrategyRestoreModal' "$work/www/luci-static/resources/view/zapret2/service.js" || fail 'luci: strategy backup UI missing'
 grep -q '/opt/zapret2/backups' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: strategy backup ACL missing'
+grep -q 'openFlowsealModal' "$work/www/luci-static/resources/view/zapret2/service.js" || fail 'luci: flowseal button missing'
+grep -q 'flowseal_' "$work/usr/share/rpcd/acl.d/luci-app-zapret2.json" || fail 'luci: flowseal ACL missing'
 if [ -f "$work/usr/share/luci/menu.d/luci-app-zapret2-domain-test.json" ]; then
 	fail 'luci: standalone domain test menu must be removed'
 fi

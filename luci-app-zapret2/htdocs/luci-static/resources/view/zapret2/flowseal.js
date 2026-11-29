@@ -1,0 +1,329 @@
+'use strict';
+'require fs';
+'require ui';
+'require uci';
+
+var GH_TREE = 'https://api.github.com/repos/Flowseal/zapret-discord-youtube/git/trees/main?recursive=1';
+var GH_RAW = 'https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/';
+var TMP_TREE = '/tmp/flowseal_tree.json';
+var TMP_BAT = '/tmp/flowseal_strategy.bat';
+var FAKE_DIR = '/opt/zapret2/files/fake';
+
+// Aliases from Flowseal lua/blobs.lua -> file name in its bin/ directory.
+var BLOB_ALIASES = {
+	ACTIVE_DISCORD: 'ACTIVE_DISCORD_UDP.bin',
+	ACTIVE_GAME: 'ACTIVE_GAME_UDP.bin',
+	quic_4pda: 'quic_initial_4pda_to.bin',
+	quic_5ka: 'quic_initial_5ka_ru.bin',
+	quic_lemana: 'quic_initial_lemana_pro.bin',
+	quic_rutube: 'quic_initial_rutube_ru.bin',
+	quic_steam_chat: 'quic_initial_steam_chat_com.bin',
+	quic_steamcomm: 'quic_initial_steamcommunity_com.bin',
+	quic_steamstatic: 'quic_initial_steamstatic_com.bin',
+	quic_tencent: 'quic_initial_tencent_com.bin',
+	quic_google: 'quic_initial_www_google_com.bin',
+	quic_google2: 'quic_initial_www_google_com_2.bin',
+	quic_google3: 'quic_initial_www_google_com_3.bin',
+	stun: 'stun.bin',
+	stun2: 'stun2.bin',
+	tls_4pda: 'tls_clienthello_4pda_to.bin',
+	tls_5ka: 'tls_clienthello_5ka_ru.bin',
+	tls_awswaf: 'tls_clienthello_awswaf_com.bin',
+	tls_onetrust: 'tls_clienthello_max_ru.bin',
+	tls_sochi_park: 'tls_clienthello_sochi_park.bin',
+	tls_steam_chat: 'tls_clienthello_steam_chat_com.bin',
+	tls_steamstatic: 'tls_clienthello_steamstatic_com.bin',
+	tls_teamspeak: 'tls_clienthello_teamspeak_com.bin',
+	tls_google: 'tls_clienthello_www_google_com.bin',
+	tls_google2: 'tls_clienthello_www_google_com_2.bin',
+	tls_google3: 'tls_clienthello_www_google_com_3.bin',
+	tls_sferum: 'tls_clienthello_www_sferum_ru.bin'
+};
+
+var LIST_MAP = {
+	'list-general.txt': 'list_hosts_user',
+	'list-google.txt': 'list_hosts_youtube',
+	'list-exclude.txt': 'list_hosts_user_exclude',
+	'ipset-exclude.txt': 'list_zapret_ip_exclude',
+	'ipset-all.txt': 'list_zapret_ip_exclude'
+};
+
+function splitArgs(str) {
+	var out = [], cur = '', quote = null;
+	for (var i = 0; i < str.length; i++) {
+		var c = str.charAt(i);
+		if (quote) {
+			if (c === quote) quote = null;
+			else cur += c;
+		} else if (c === '"' || c === "'") {
+			quote = c;
+		} else if (/\s/.test(c)) {
+			if (cur) { out.push(cur); cur = ''; }
+		} else {
+			cur += c;
+		}
+	}
+	if (cur) out.push(cur);
+	return out;
+}
+
+function basename(value) {
+	return String(value || '').replace(/^.*[\\/]/, '').replace(/^%[^%]+%/, '');
+}
+
+function blobSectionName(file) {
+	return 'blob_' + file.replace(/\.bin$/i, '').replace(/[^A-Za-z0-9]/g, '_');
+}
+
+// Pure parser, exported for tests as well.
+function parseBat(text, log) {
+	log = log || function() {};
+	var joined = String(text).replace(/\r/g, '')
+		.replace(/\^[ \t]*\n/g, ' ')
+		.split('\n').map(function(line) { return line.trim(); })
+		.filter(function(line) {
+			return line && !/^(@echo|chcp|cd |call |set |echo|exit)/i.test(line);
+		})
+		.join('\n');
+	var blocks = joined.split(/--new\b/);
+	var strategies = [];
+	var neededBlobs = {};
+
+	blocks.forEach(function(block) {
+		var tokens = splitArgs(block);
+		var name = null, port = '', protocol = [];
+		var hostlist = [], hostlist_exclude = [], ipset_exclude = [];
+		var script = [];
+		for (var i = 0; i < tokens.length; i++) {
+			var t = tokens[i];
+			if (/^--name=/.test(t)) { name = t.replace(/^--name=/, ''); continue; }
+			if (/^--filter-tcp=/.test(t)) { port = t.replace(/^--filter-tcp=/, ''); protocol.push('tcp'); continue; }
+			if (/^--filter-udp=/.test(t)) { port = port || t.replace(/^--filter-udp=/, ''); protocol.push('udp'); continue; }
+			if (/^--hostlist=/.test(t)) {
+				var sec = LIST_MAP[basename(t.replace(/^--hostlist=/, ''))];
+				if (sec) hostlist.push(sec); else log('unknown hostlist: ' + basename(t.replace(/^--hostlist=/, '')));
+				continue;
+			}
+			if (/^--hostlist-exclude=/.test(t)) {
+				var sec2 = LIST_MAP[basename(t.replace(/^--hostlist-exclude=/, ''))];
+				if (sec2) hostlist_exclude.push(sec2); else log('unknown hostlist-exclude: ' + basename(t.replace(/^--hostlist-exclude=/, '')));
+				continue;
+			}
+			if (/^--ipset-exclude=/.test(t)) {
+				var sec3 = LIST_MAP[basename(t.replace(/^--ipset-exclude=/, ''))];
+				if (sec3) ipset_exclude.push(sec3); else log('unknown ipset-exclude: ' + basename(t.replace(/^--ipset-exclude=/, '')));
+				continue;
+			}
+			if (/^--lua-init=/.test(t) || /^--lua-desync=[^:]+:/.test(t) && /blobs\.lua/.test(t)) {
+				log('skipped Windows-only lua option: ' + t);
+				continue;
+			}
+			if (/^--wf-tcp|^--wf-udp|^--import=|^--template=|^--new$/.test(t))
+				continue;
+			var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
+				var file = BLOB_ALIASES[alias] || alias;
+				if (!/\.bin$/i.test(file)) file += '.bin';
+				neededBlobs[file] = true;
+				return 'blob=' + blobSectionName(file);
+			});
+			script.push(replaced);
+		}
+		if (!name && script.length === 0)
+			return;
+		if (/%/.test(port)) {
+			log('skipped strategy with unresolved port variable: ' + port);
+			return;
+		}
+		if (!name) name = 'flowseal_' + (strategies.length + 1);
+		var safeName = name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^([0-9])/, 's$1');
+		strategies.push({
+			name: safeName,
+			port: port || '443',
+			protocol: protocol.length ? protocol : ['tcp'],
+			filter_l3: ['ipv4'],
+			filter_l7: protocol.indexOf('udp') !== -1 && protocol.indexOf('tcp') === -1 ? [] : ['tls'],
+			hostlist: hostlist,
+			hostlist_exclude: hostlist_exclude,
+			ipset_exclude: ipset_exclude,
+			script: script.join('\n'),
+			blobs: Object.keys(neededBlobs)
+		});
+		neededBlobs = {};
+	});
+	return strategies;
+}
+
+function fetchText(url, tmp, log) {
+	log('fetching ' + url);
+	return fs.exec('/usr/bin/curl', ['-sSL', '--fail', '--max-time', '30', '-o', tmp, url])
+		.then(function(res) {
+			if (res.code !== 0)
+				throw new Error('download failed (curl ' + res.code + '): ' + url);
+			return fs.read(tmp);
+		});
+}
+
+function uniqueSection(name) {
+	var base = name, n = 1;
+	while (uci.get('zapret2', name)) {
+		name = base + '_' + n;
+		n++;
+	}
+	return name;
+}
+
+function applyStrategies(files, map, log) {
+	var all = [];
+	var filesPresent = null;
+	return fs.list(FAKE_DIR).then(function(list) {
+		filesPresent = {};
+		(list || []).forEach(function(f) { filesPresent[f.name] = true; });
+		var chain = Promise.resolve();
+		files.forEach(function(path) {
+			chain = chain.then(function() {
+				return fetchText(GH_RAW + encodeURI(path), TMP_BAT, log).then(function(text) {
+					log('parsing ' + path);
+					var parsed = parseBat(text, log);
+					log('  found ' + parsed.length + ' strategy(ies)');
+					all = all.concat(parsed);
+				});
+			});
+		});
+		return chain;
+	}).then(function() {
+		if (!all.length) throw new Error('no strategies were parsed');
+		var needed = {};
+		all.forEach(function(s) { s.blobs.forEach(function(f) { needed[f] = true; }); });
+		var names = Object.keys(needed);
+		var chain = Promise.resolve();
+		names.forEach(function(file) {
+			if (filesPresent[file]) return;
+			chain = chain.then(function() {
+				log('downloading missing blob ' + file);
+				return fs.exec('/usr/bin/curl', [
+					'-sSL', '--fail', '--max-time', '30', '-o', FAKE_DIR + '/' + file,
+					GH_RAW + 'bin/' + encodeURIComponent(file)
+				]).then(function(res) {
+					if (res.code !== 0) throw new Error('cannot download blob ' + file);
+					filesPresent[file] = true;
+				});
+			});
+		});
+		return chain;
+	}).then(function() {
+		var blobs = {};
+		all.forEach(function(s) {
+			s.blobs.forEach(function(file) {
+				var section = blobSectionName(file);
+				if (!blobs[section]) {
+					blobs[section] = { file: file, section: section };
+				}
+			});
+		});
+		Object.keys(blobs).forEach(function(key) {
+			var b = blobs[key];
+			if (!uci.get('zapret2', b.section)) {
+				uci.add('zapret2', 'blob', b.section);
+			} else {
+				log('reusing blob ' + b.section);
+			}
+			uci.set('zapret2', b.section, 'path', FAKE_DIR + '/' + b.file);
+			uci.set('zapret2', b.section, 'enabled', '1');
+			log('registered blob ' + b.section);
+		});
+
+		(uci.sections('zapret2', 'strategy') || []).forEach(function(sec) {
+			uci.remove('zapret2', sec['.name']);
+		});
+		log('removed existing strategies');
+		all.forEach(function(s) {
+			var sec = uniqueSection(s.name);
+			uci.add('zapret2', 'strategy', sec);
+			uci.set('zapret2', sec, 'port', s.port);
+			uci.set('zapret2', sec, 'protocol', s.protocol);
+			uci.set('zapret2', sec, 'filter_l3', s.filter_l3);
+			if (s.filter_l7.length) uci.set('zapret2', sec, 'filter_l7', s.filter_l7);
+			if (s.hostlist.length) uci.set('zapret2', sec, 'hostlist', s.hostlist);
+			if (s.hostlist_exclude.length) uci.set('zapret2', sec, 'hostlist_exclude', s.hostlist_exclude);
+			if (s.ipset_exclude.length) uci.set('zapret2', sec, 'ipset_exclude', s.ipset_exclude);
+			uci.set('zapret2', sec, 'script', s.script);
+			log('added strategy ' + sec);
+		});
+		return map.save().then(function() { return map.load(); }).then(function() { return map.reset(); });
+	}).then(function() {
+		ui.changes.init();
+		log('applied ' + all.length + ' strategies successfully');
+	});
+}
+
+function openFlowsealModal(map) {
+	var listEl = E('div', { 'style': 'max-height:260px; overflow-y:auto; border:1px solid rgba(128,128,128,0.3); padding:6px;' }, _('Loading strategies from GitHub...'));
+	var progress = E('pre', {
+		'id': 'flowseal_progress',
+		'style': 'max-height:220px; overflow-y:auto; margin-top:1em; padding:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.1); font-size:12px; white-space:pre-wrap;'
+	}, '');
+	var applyBtn = E('button', { 'class': 'btn cbi-button-positive', 'disabled': true }, _('Apply'));
+
+	function log(line) {
+		progress.textContent += line + '\n';
+		progress.scrollTop = progress.scrollHeight;
+	}
+
+	ui.showModal(_('Flowseal strategies'), [
+		E('p', { 'style': 'color:#f88;' }, _('Warning: current strategies will be deleted. Make a backup first!')),
+		listEl,
+		progress,
+		E('div', { 'style': 'display:flex; justify-content:space-between; gap:5px; margin-top:1em;' }, [
+			E('button', { 'class': 'btn cbi-button', 'click': ui.hideModal }, _('Cancel')),
+			applyBtn
+		])
+	], 'cbi-modal');
+
+	fetchText(GH_TREE, TMP_TREE, log).then(function(text) {
+		var data = JSON.parse(text);
+		var names = (data.tree || []).map(function(x) { return x.path; })
+			.filter(function(p) { return /^general.*\.bat$/.test(p); }).sort();
+		if (!names.length) throw new Error('no general*.bat found in Flowseal repository');
+		listEl.innerHTML = '';
+		names.forEach(function(path, i) {
+			var cb = E('input', { 'type': 'checkbox', 'value': path, 'id': 'flowseal_' + i, 'checked': i === 0 ? 'checked' : null });
+			listEl.appendChild(E('div', { 'style': 'padding:3px 0;' }, [
+				cb, ' ', E('label', { 'for': 'flowseal_' + i }, path.replace(/^.*\//, ''))
+			]));
+		});
+		listEl.appendChild(E('div', { 'style': 'margin-top:6px;' }, [
+			E('button', {
+				'class': 'btn cbi-button',
+				'click': function() {
+					listEl.querySelectorAll('input[type="checkbox"]').forEach(function(cb) { cb.checked = true; });
+				}
+			}, _('Select all'))
+		]));
+		applyBtn.disabled = false;
+		log('found ' + names.length + ' strategies');
+	}).catch(function(e) {
+		listEl.innerHTML = '';
+		log('ERROR: ' + (e && e.message || e));
+	});
+
+	applyBtn.addEventListener('click', function() {
+		var selected = [];
+		listEl.querySelectorAll('input[type="checkbox"]:checked').forEach(function(cb) { selected.push(cb.value); });
+		if (!selected.length) {
+			log('ERROR: no strategy selected');
+			return;
+		}
+		applyBtn.disabled = true;
+		applyStrategies(selected, map, log).then(function() {
+			window.setTimeout(ui.hideModal, 1200);
+		}).catch(function(e) {
+			log('ERROR: ' + (e && e.message || e));
+			applyBtn.disabled = false;
+		});
+	});
+}
+
+return {
+	openFlowsealModal: openFlowsealModal,
+	parseBat: parseBat
+};

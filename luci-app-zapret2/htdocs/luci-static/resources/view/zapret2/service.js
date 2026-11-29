@@ -8,6 +8,7 @@
 'require ui';
 'require poll';
 'require view.zapret2.main as main';
+'require view.zapret2.flowseal as flowseal';
 var BLOBS_DIR = '/opt/zapret2/files/fake';
 var CONFIG_ERROR_FILE = '/tmp/zapret2/config-error';
 var _statusPollFn = null;
@@ -834,26 +835,36 @@ return baseclass.extend({
 				}
 			}, _('Lua'));
 			el.appendChild(luaBtn);
+			var tools = E('div', { 'style': 'display:flex; gap:6px; margin-left:auto;' });
+			var flowsealBtn = E('button', {
+				'class': 'btn cbi-button cbi-button-action',
+				'style': 'margin-left: 10px;',
+				'title': _('Import and adapt Flowseal strategies'),
+				'click': function(ev) {
+					ev.preventDefault();
+					flowseal.openFlowsealModal(sectionMap);
+				}
+			}, _('Flowseal'));
+			tools.appendChild(flowsealBtn);
 			var backupBtn = E('button', {
 				'class': 'btn cbi-button',
-				'style': 'margin-left: 10px;',
 				'title': _('Backup current strategies'),
 				'click': function(ev) {
 					ev.preventDefault();
 					backupStrategies();
 				}
 			}, _('Backup'));
-			el.appendChild(backupBtn);
+			tools.appendChild(backupBtn);
 			var restoreBtn = E('button', {
 				'class': 'btn cbi-button',
-				'style': 'margin-left: 10px;',
 				'title': _('Restore strategies from a backup'),
 				'click': function(ev) {
 					ev.preventDefault();
 					renderStrategyRestoreModal(sectionMap);
 				}
 			}, _('Restore'));
-			el.appendChild(restoreBtn);
+			tools.appendChild(restoreBtn);
+			el.appendChild(tools);
 			return el;
 		};
 		s.handleAdd = function(ev, name) {

@@ -44,7 +44,8 @@
 				],
 				"/opt/zapret2/files/fake/*": [
 					"read",
-					"list"
+					"list",
+					"write"
 				],
 				"/opt/zapret2/defaults/*": [
 					"read"
@@ -180,6 +181,10 @@
 				],
 				"/opt/zapret2/backups/*": [
 					"read"
+				],
+				"/tmp/flowseal_*": [
+					"read",
+					"write"
 				]
 			},
 			"cgi-io": [
@@ -302,6 +307,14 @@
 					"read",
 					"write",
 					"remove"
+				],
+				"/tmp/flowseal_*": [
+					"read",
+					"write"
+				],
+				"/opt/zapret2/files/fake/*": [
+					"write",
+					"read"
 				]
 			}
 		}
