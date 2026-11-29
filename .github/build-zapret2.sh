@@ -117,7 +117,7 @@ Description: zapret2 (nfqws2) DPI bypass with Routerich-style UCI management
 EOF
 	printf '%s\n' "$CONFFILES" > "$IPK/CONTROL/conffiles"
 	for s in preinst postinst prerm postrm; do install -m755 "$CTRL/$s" "$IPK/CONTROL/$s"; done
-	fakeroot ipkg-build -m "" "$IPK" "$OUT_DIR"
+	fakeroot sh -c 'chown -R 0:0 "$1"; chmod 755 "$1"; ipkg-build -m "" "$1" "$2"' sh "$IPK" "$OUT_DIR"
 	mv -f "$OUT_DIR/zapret2_${PKG_VERSION}_${OW_ARCH}.ipk" "$OUT_DIR/zapret2_${OW_ARCH}.ipk"
 	rm -rf "$IPK"
 
@@ -126,7 +126,7 @@ EOF
 	mkdir -p "$APK/lib/apk/packages"
 	find "$APK" -type f,l -printf '/%P\n' | sort > "$APK/lib/apk/packages/zapret2.list"
 	printf '%s\n' "$CONFFILES" > "$APK/lib/apk/packages/zapret2.conffiles"
-	apk mkpkg \
+	fakeroot sh -c 'chown -R 0:0 "$1"; chmod 755 "$1"; shift; apk mkpkg "$@"' sh "$APK" \
 		--info "name:zapret2" \
 		--info "version:$PKG_VERSION" \
 		--info "description:zapret2 (nfqws2) DPI bypass with Routerich-style UCI management" \

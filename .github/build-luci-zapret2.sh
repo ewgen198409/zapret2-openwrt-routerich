@@ -44,7 +44,7 @@ Description: Full Routerich LuCI interface for zapret2
 EOF
 install -m755 "$POSTINST" "$IPK/CONTROL/postinst"
 install -m755 "$PRERM" "$IPK/CONTROL/prerm"
-fakeroot ipkg-build -m "" "$IPK" "$OUT_DIR"
+fakeroot sh -c 'chown -R 0:0 "$1"; chmod 755 "$1"; ipkg-build -m "" "$1" "$2"' sh "$IPK" "$OUT_DIR"
 mv -f "$OUT_DIR/luci-app-zapret2_${PKG_VERSION}_all.ipk" "$OUT_DIR/luci-app-zapret2.ipk"
 rm -rf "$IPK"
 
@@ -52,7 +52,7 @@ rm -rf "$IPK"
 APK="$(mktemp -d)"; cp -a "$BASE/." "$APK/"
 mkdir -p "$APK/lib/apk/packages"
 find "$APK" -type f,l -printf '/%P\n' | sort > "$APK/lib/apk/packages/luci-app-zapret2.list"
-apk mkpkg \
+fakeroot sh -c 'chown -R 0:0 "$1"; chmod 755 "$1"; shift; apk mkpkg "$@"' sh "$APK" \
 	--info "name:luci-app-zapret2" \
 	--info "version:$PKG_VERSION" \
 	--info "description:Full Routerich LuCI interface for zapret2" \
