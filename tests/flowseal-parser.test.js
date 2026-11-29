@@ -8,10 +8,10 @@ const os = require('os');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'luci-app-zapret2', 'htdocs',
 	'luci-static', 'resources', 'view', 'zapret2', 'flowseal.js'), 'utf8');
-const idx = src.lastIndexOf('return {');
-if (idx < 0) throw new Error('cannot find module export in flowseal.js');
+const marker = 'return baseclass.extend(Flowseal);';
+if (src.indexOf(marker) < 0) throw new Error('cannot find module export in flowseal.js');
 const tmp = path.join(os.tmpdir(), 'flowseal-parser-' + process.pid + '.js');
-fs.writeFileSync(tmp, src.slice(0, idx) + 'module.exports = ' + src.slice(idx + 'return '.length));
+fs.writeFileSync(tmp, src.replace(marker, 'module.exports = Flowseal;'));
 
 const mod = require(tmp);
 fs.unlinkSync(tmp);

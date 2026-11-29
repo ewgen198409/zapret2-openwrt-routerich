@@ -1,4 +1,5 @@
 'use strict';
+'require baseclass';
 'require fs';
 'require ui';
 'require uci';
@@ -323,7 +324,9 @@ function openFlowsealModal(map) {
 	});
 }
 
-return {
+var Flowseal = {
 	openFlowsealModal: openFlowsealModal,
 	parseBat: parseBat
 };
+
+return baseclass.extend(Flowseal);
