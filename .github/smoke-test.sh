@@ -39,12 +39,10 @@ for arch in $ARCHES; do
 
 	[ -z "$(find "$work/opt/zapret2/lua" -name '*.lua.gz' -print -quit)" ] || fail "$arch: stale compressed lua scripts"
 
-	if [ "$arch" = 'aarch64_cortex-a53' ]; then
-		file "$work/opt/zapret2/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder binary missing"
-	else
-		head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder wrapper missing"
-		file "$work/opt/zapret2/zapret2-finder.bin" | grep -q 'ELF' || fail "$arch: finder helper binary missing"
-	fi
+	head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder wrapper missing"
+	file "$work/opt/zapret2/finder-lib/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder helper binary missing"
+	grep -q '@FILTER_FLAGS@' "$work/opt/zapret2/zapret2-finder" && fail "$arch: finder wrapper not configured"
+	grep -q 'finder progress' "$work/opt/zapret2/zapret2-finder" || fail "$arch: finder progress logging missing"
 	head -1 "$work/opt/zapret2/zapret2-payloadgen" | grep -q '/bin/sh' || fail "$arch: payloadgen tab must be hidden"
 	if file "$work/opt/zapret2/zapret2-payloadgen" | grep -q 'ELF'; then
 		fail "$arch: unexpected payloadgen binary"

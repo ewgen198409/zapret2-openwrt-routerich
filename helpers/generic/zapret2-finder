@@ -1,8 +1,10 @@
 #!/bin/sh
-# Wrapper around the finder helper from alex0310/zapret2-openwrt (v1.0.1-r1).
-# That build predates a few flags used by the Routerich LuCI app; drop the
-# unsupported ones so the strategy finder tab stays usable on x86_64/mipsel.
-REAL='/opt/zapret2/zapret2-finder.bin'
+# Finder wrapper installed on every architecture.
+#  - keeps the device-check contract used by LuCI (tab visibility)
+#  - emits progress lines into the finder log every 15 seconds
+#  - on older upstream helpers drops flags they do not understand
+REAL='/opt/zapret2/finder-lib/zapret2-finder'
+FILTER_FLAGS='@FILTER_FLAGS@'
 
 if [ ! -x "$REAL" ]; then
 	echo 'zapret2-finder: helper binary not found' >&2
@@ -15,23 +17,30 @@ if [ "${1:-}" = '--device-check' ]; then
 fi
 
 kept=''
-while [ "$#" -gt 0 ]; do
-	arg=$1
-	shift
-	case "$arg" in
-		--tcp16)
-			echo 'zapret2-finder: --tcp16 not supported by this helper, using default strategies' >&2
-			;;
-		--preset|--strategy-jobs)
-			echo "zapret2-finder: $arg not supported by this helper, ignoring" >&2
-			[ "$#" -gt 0 ] && shift
-			;;
-		*)
-			kept="$kept$arg
+if [ "$FILTER_FLAGS" = '1' ]; then
+	while [ "$#" -gt 0 ]; do
+		arg=$1
+		shift
+		case "$arg" in
+			--tcp16)
+				echo 'zapret2-finder: --tcp16 not supported by this helper, using default strategies' >&2
+				;;
+			--preset|--strategy-jobs)
+				echo "zapret2-finder: $arg not supported by this helper, ignoring" >&2
+				[ "$#" -gt 0 ] && shift
+				;;
+			*)
+				kept="$kept$arg
 "
-			;;
-	esac
-done
+				;;
+		esac
+	done
+else
+	for arg in "$@"; do
+		kept="$kept$arg
+"
+	done
+fi
 
 # Rebuild the argument list without eval (arguments may contain spaces/quotes).
 OLDIFS="$IFS"
@@ -39,4 +48,33 @@ IFS='
 '
 set -- $kept
 IFS="$OLDIFS"
-exec "$REAL" "$@"
+
+progress() {
+	start=$(date +%s)
+	seen=' '
+	total=0
+	while :; do
+		sleep 15
+		pids=$(ps w 2>/dev/null | grep '[c]url ' | awk '{print $1}' | tr '\n' ' ')
+		for p in $pids; do
+			case "$seen" in
+				*" $p "*) ;;
+				*) seen="$seen$p "; total=$((total + 1)) ;;
+			esac
+		done
+		active=$(printf '%s' "$pids" | wc -w)
+		elapsed=$(( $(date +%s) - start ))
+		printf '[finder progress] elapsed=%ss probes_started=%s curl_active=%s\n' \
+			"$elapsed" "$total" "$active" >&2
+	done
+}
+
+progress &
+HB=$!
+trap 'kill "$HB" 2>/dev/null; exit 130' INT TERM
+
+"$REAL" "$@"
+rc=$?
+kill "$HB" 2>/dev/null
+wait "$HB" 2>/dev/null
+exit "$rc"

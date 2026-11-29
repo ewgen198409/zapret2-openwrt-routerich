@@ -72,15 +72,16 @@ stage_base() {
 	chmod 755 "$D/usr/bin/zapret2"
 
 	# --- strategy finder (all architectures) ---
+	# The real binary lives in finder-lib/ so its process name stays exactly
+	# "zapret2-finder" (the LuCI stop button uses killall by that name).
+	install -Dm755 "$HELPERS/$HELPER_FLAVOUR/zapret2-finder.bin" "$D/$ZD/finder-lib/zapret2-finder"
 	if [ "$HELPER_FLAVOUR" = 'aarch64' ]; then
-		# Vendor binary understands every flag emitted by our LuCI.
-		install -Dm755 "$HELPERS/aarch64/zapret2-finder.bin" "$D/$ZD/zapret2-finder"
+		FILTER_FLAGS=0
 	else
-		# Older upstream helper: keep it next to a wrapper that filters
-		# the flags introduced after its release.
-		install -Dm755 "$HELPERS/$HELPER_FLAVOUR/zapret2-finder.bin" "$D/$ZD/zapret2-finder.bin"
-		install -Dm755 "$HELPERS/generic/zapret2-finder" "$D/$ZD/zapret2-finder"
+		FILTER_FLAGS=1
 	fi
+	sed "s/@FILTER_FLAGS@/$FILTER_FLAGS/" "$HELPERS/generic/zapret2-finder" > "$D/$ZD/zapret2-finder"
+	chmod 755 "$D/$ZD/zapret2-finder"
 	# No payload generator exists for any architecture: keep the tab hidden.
 	install -Dm755 "$HELPERS/generic/zapret2-payloadgen" "$D/$ZD/zapret2-payloadgen"
 
