@@ -33,11 +33,12 @@ CONFFILES="$(cat "$CTRL/conffiles")"
 PKG_DEPENDS="libc, libuci20250120, libopenssl3, nftables, curl, gzip, coreutils, coreutils-sort, coreutils-sleep, kmod-nft-nat, kmod-nft-offload, kmod-nft-queue, kmod-nfnetlink-queue"
 APK_DEPENDS="${PKG_DEPENDS//, / }"
 
-if [ "$BIN_SUBDIR" = 'linux-arm64' ]; then
-	HELPER_FLAVOUR=aarch64
-else
-	HELPER_FLAVOUR=generic
-fi
+case "$BIN_SUBDIR" in
+	linux-arm64)  HELPER_FLAVOUR=aarch64 ;;
+	linux-x86_64) HELPER_FLAVOUR=x86_64 ;;
+	linux-mipsel) HELPER_FLAVOUR=mipsel_24kc ;;
+	*) echo "ERROR: no helpers for $BIN_SUBDIR" >&2; exit 1 ;;
+esac
 
 stage_base() {
 	local D="$1"
@@ -70,15 +71,18 @@ stage_base() {
 	sed "s/@VERSION@/$PKG_VERSION/g" "$HELPERS/generic/zapret2" > "$D/usr/bin/zapret2"
 	chmod 755 "$D/usr/bin/zapret2"
 
-	# --- optional helpers ---
+	# --- strategy finder (all architectures) ---
 	if [ "$HELPER_FLAVOUR" = 'aarch64' ]; then
-		install -Dm755 "$HELPERS/aarch64/zapret2-finder.bin"     "$D/$ZD/zapret2-finder"
-		install -Dm755 "$HELPERS/aarch64/zapret2-payloadgen.bin" "$D/$ZD/zapret2-payloadgen"
+		# Vendor binary understands every flag emitted by our LuCI.
+		install -Dm755 "$HELPERS/aarch64/zapret2-finder.bin" "$D/$ZD/zapret2-finder"
 	else
-		for h in zapret2-finder zapret2-payloadgen; do
-			install -Dm755 "$HELPERS/generic/$h" "$D/$ZD/$h"
-		done
+		# Older upstream helper: keep it next to a wrapper that filters
+		# the flags introduced after its release.
+		install -Dm755 "$HELPERS/$HELPER_FLAVOUR/zapret2-finder.bin" "$D/$ZD/zapret2-finder.bin"
+		install -Dm755 "$HELPERS/generic/zapret2-finder" "$D/$ZD/zapret2-finder"
 	fi
+	# No payload generator exists for any architecture: keep the tab hidden.
+	install -Dm755 "$HELPERS/generic/zapret2-payloadgen" "$D/$ZD/zapret2-payloadgen"
 
 	# conffiles: create empty placeholders only when the source file is absent
 	printf '%s\n' "$CONFFILES" | while read -r cf; do

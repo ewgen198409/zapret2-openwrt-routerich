@@ -1,8 +1,42 @@
 #!/bin/sh
-# Optional helper: the strategy finder binary is only shipped for aarch64.
-# Returning failure from --device-check makes LuCI hide the "Strategy finder" tab.
-if [ "${1:-}" = '--device-check' ]; then
+# Wrapper around the finder helper from alex0310/zapret2-openwrt (v1.0.1-r1).
+# That build predates a few flags used by the Routerich LuCI app; drop the
+# unsupported ones so the strategy finder tab stays usable on x86_64/mipsel.
+REAL='/opt/zapret2/zapret2-finder.bin'
+
+if [ ! -x "$REAL" ]; then
+	echo 'zapret2-finder: helper binary not found' >&2
 	exit 1
 fi
-echo 'zapret2-finder is not available for this architecture' >&2
-exit 1
+
+# Device detection must be answered by the real binary unchanged.
+if [ "${1:-}" = '--device-check' ]; then
+	exec "$REAL" "$@"
+fi
+
+kept=''
+while [ "$#" -gt 0 ]; do
+	arg=$1
+	shift
+	case "$arg" in
+		--tcp16)
+			echo 'zapret2-finder: --tcp16 not supported by this helper, using default strategies' >&2
+			;;
+		--preset|--strategy-jobs)
+			echo "zapret2-finder: $arg not supported by this helper, ignoring" >&2
+			[ "$#" -gt 0 ] && shift
+			;;
+		*)
+			kept="$kept$arg
+"
+			;;
+	esac
+done
+
+# Rebuild the argument list without eval (arguments may contain spaces/quotes).
+OLDIFS="$IFS"
+IFS='
+'
+set -- $kept
+IFS="$OLDIFS"
+exec "$REAL" "$@"

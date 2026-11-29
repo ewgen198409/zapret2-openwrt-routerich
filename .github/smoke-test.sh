@@ -42,11 +42,15 @@ for arch in $ARCHES; do
 	if [ "$arch" = 'aarch64_cortex-a53' ]; then
 		file "$work/opt/zapret2/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder binary missing"
 	else
-		head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder stub missing"
-		file "$work/opt/zapret2/zapret2-finder" | grep -q 'ELF' && fail "$arch: wrong finder architecture"
+		head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder wrapper missing"
+		file "$work/opt/zapret2/zapret2-finder.bin" | grep -q 'ELF' || fail "$arch: finder helper binary missing"
+	fi
+	head -1 "$work/opt/zapret2/zapret2-payloadgen" | grep -q '/bin/sh' || fail "$arch: payloadgen tab must be hidden"
+	if file "$work/opt/zapret2/zapret2-payloadgen" | grep -q 'ELF'; then
+		fail "$arch: unexpected payloadgen binary"
 	fi
 
-	for s in "$work"/preinst "$work"/postinst "$work"/prerm "$work"/postrm "$work"/usr/bin/zapret2 "$work"/opt/zapret2/init.d/openwrt/uci2config; do
+	for s in "$work"/preinst "$work"/postinst "$work"/prerm "$work"/postrm "$work"/usr/bin/zapret2 "$work"/opt/zapret2/init.d/openwrt/uci2config "$work"/opt/zapret2/zapret2-finder; do
 		[ -f "$s" ] || continue
 		head -c 2 "$s" | grep -q '#!' && sh -n "$s" || true
 	done

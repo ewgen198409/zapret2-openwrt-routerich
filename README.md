@@ -27,11 +27,15 @@
 - `helpers/generic/zapret2` — свой POSIX-shell менеджер вместо проприетарного
   `/usr/bin/zapret2` (`scripts list|apply`, `genconfig`, `reset`, `status`, `dump`,
   `patch-apply/revert`). Работает на любой архитектуре;
-- `helpers/aarch64/` — опциональные бинарники `zapret2-finder` и
-  `zapret2-payloadgen` из пакета Routerich (только для aarch64);
-- `helpers/generic/zapret2-finder`, `zapret2-payloadgen` — заглушки: их
-  `--device-check` возвращает ошибку, поэтому LuCI сам скрывает эти две вкладки
-  на x86_64/mipsel. Классический `blockcheck2.sh` работает везде.
+- `helpers/aarch64/zapret2-finder.bin` — finder из пакета Routerich: понимает все
+  флаги нашего LuCI, включая `--tcp16` и `--preset`;
+- `helpers/x86_64/`, `helpers/mipsel_24kc/` — finder от `alex0310/zapret2-openwrt`
+  (MIT, версия 1.0.1-r1). `helpers/generic/zapret2-finder` — обёртка, отсекающая
+  неподдерживаемые этой версией флаги `--tcp16`, `--preset`, `--strategy-jobs`;
+- `helpers/generic/zapret2-payloadgen` — заглушка: генератор блобов не имеет
+  открытого исходника и не используется ни на одной архитектуре, поэтому LuCI
+  сам скрывает вкладку. Готовые блоб-файлы из пакета остаются на месте. Классический
+  `blockcheck2.sh` работает везде.
 
 ## Сборка
 
@@ -73,9 +77,17 @@ apk add --allow-untrusted zapret2_<arch>.apk luci-app-zapret2.apk
 Настройка: **LuCI → Службы → Zapret2**. Сервис включается при установке через
 `uci-defaults`.
 
+## Ограничения
+
+- Вкладка «Генератор полезной нагрузки» скрыта на всех архитектурах.
+- Вкладка «Поиск стратегий» работает везде, но на `x86_64`/`mipsel_24kc`
+  используется более старый helper: режимы `tcp16` и `preset` откатываются
+  к встроенному набору стратегий. На `aarch64_cortex-a53` доступны все режимы.
+
 ## Источники и лицензии
 
 - `bol-van/zapret2` — MIT;
 - `1andrevich/zapret2-openwrt` — исходная сборка и CI (MIT);
+- `alex0310/zapret2-openwrt` — finder для x86_64/mipsel и Rust-исходники (MIT);
 - `Routerich` —LuCI и UCI-обвязка (используются по лицензии upstream);
 - shell-хелпер и адаптация —MIT.
