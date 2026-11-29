@@ -1,0 +1,116 @@
+#!/bin/sh
+# Architecture-independent replacement for the vendor's /usr/bin/zapret2 helper.
+# Implements the subcommands used by the Routerich LuCI app and by /etc/init.d/zapret2:
+#   scripts list|apply, genconfig, reset, status, dump, patch-apply, patch-revert
+# Only POSIX shell + busybox tools are required.
+
+VERSION='@VERSION@'
+BASE='/opt/zapret2'
+ACTIVE="$BASE/init.d/openwrt/custom.d"
+DISABLED="$ACTIVE/disabled"
+UCI2CONFIG="$BASE/init.d/openwrt/uci2config"
+DEFAULTS="$BASE/defaults/zapret2.uci"
+
+usage() {
+	cat <<EOF
+Usage: $0 <command> [options]
+Commands:
+  status        Show daemon status
+  genconfig     Generate shell config from UCI
+  dump          Dump configuration as JSON
+  reset         Reset configuration to defaults
+  patch-apply   No-op (final scripts are shipped already patched)
+  patch-revert  No-op
+  scripts       List or apply custom script state
+  -v, --version Show version
+  -h, --help    Show this help
+EOF
+}
+
+json_escape() {
+	printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+cmd_status() {
+	count=$(ls /proc 2>/dev/null | grep -E '^[0-9]+$' | while read -r pid; do
+		[ -r "/proc/$pid/comm" ] || continue
+		[ "$(cat "/proc/$pid/comm" 2>/dev/null)" = 'nfqws2' ] && printf x
+	done | wc -c)
+	if [ "$count" -gt 0 ]; then
+		echo "zapret2 is running ($count instances)"
+	else
+		echo 'zapret2 inactive'
+	fi
+}
+
+emit_script() {
+	local path="$1" name="${1##*/}"
+	printf '{"name":"%s","path":"%s"}' "$(json_escape "$name")" "$(json_escape "$path")"
+}
+
+cmd_scripts_list() {
+	local first=1 f
+	printf '{"scripts":['
+	for f in "$ACTIVE"/*.sh "$DISABLED"/*.sh; do
+		[ -f "$f" ] || continue
+		[ "$first" -eq 1 ] || printf ','
+		first=0
+		emit_script "$f"
+	done
+	printf ']}'
+}
+
+cmd_scripts_apply() {
+	shift 2 || true
+	mkdir -p "$ACTIVE" "$DISABLED" || exit 1
+	local wanted=" $* " f name
+	for f in "$ACTIVE"/*.sh "$DISABLED"/*.sh; do
+		[ -f "$f" ] || continue
+		name="${f##*/}"
+		case "$wanted" in
+			*" $name "*) dest="$ACTIVE/$name" ;;
+			*)           dest="$DISABLED/$name" ;;
+		esac
+		[ "$f" = "$dest" ] && continue
+		mv -f "$f" "$dest" || exit 1
+	done
+	cmd_scripts_list
+}
+
+cmd_dump() {
+	local line sec key val first=1
+	printf '{\n  "version": "%s",\n  "config": {' "$VERSION"
+	if command -v uci >/dev/null 2>&1; then
+		uci -q export zapret2 2>/dev/null | while IFS= read -r line; do
+			case "$line" in
+				config\ *) sec=$(echo "$line" | awk '{print $3}' | tr -d "'"); first=1 ;;
+				option\ *) key=$(echo "$line" | awk '{print $2}' | tr -d "'")
+				           val=$(echo "$line" | sed -E "s/^[[:space:]]*option[[:space:]]+[^[:space:]]+[[:space:]]+'?(.*?)'?[[:space:]]*$/\1/")
+				           [ "$first" -eq 1 ] || printf ','
+				           first=0
+				           printf '\n    "%s": "%s"' "$(json_escape "$key")" "$(json_escape "$val")" ;;
+			esac
+		done
+	fi
+	printf '\n  }\n}\n'
+}
+
+cmd=${1:-}
+case "$cmd" in
+	-v|--version|version) echo "zapret2 version $VERSION" ;;
+	-h|--help|help)       usage ;;
+	status)               cmd_status ;;
+	genconfig)            shift; exec "$UCI2CONFIG" "$@" ;;
+	reset)                [ -f "$DEFAULTS" ] || exit 1; uci import zapret2 < "$DEFAULTS" && uci commit zapret2 ;;
+	dump)                 cmd_dump ;;
+	patch-apply|patch-revert) exit 0 ;;
+	scripts)
+		case "${2:-}" in
+			list)  cmd_scripts_list ;;
+			apply) cmd_scripts_apply "$@" ;;
+			*)     usage >&2; exit 1 ;;
+		esac
+		;;
+	*) usage >&2; exit 1 ;;
+esac
+exit 0

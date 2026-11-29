@@ -1,0 +1,11 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] || {
+	# Stop the old runtime and restore its upstream overlay before upgrading.
+	[ -x /etc/init.d/zapret2 ] && /etc/init.d/zapret2 stop >/dev/null 2>&1 || true
+	[ -x /usr/bin/zapret2 ] && /usr/bin/zapret2 patch-revert >/dev/null 2>&1 || true
+
+	# Older releases patched this package-owned init at runtime. Remove all
+	# variants so the package manager installs the new init unconditionally.
+	rm -f /etc/init.d/zapret2 /etc/init.d/zapret2.orig /etc/init.d/zapret2.apk-new
+}
+exit 0

@@ -1,0 +1,199 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag:     ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Read package version
+        run: |
+          VERSION=$(grep -E '^PKG_VERSION' zapret2/Makefile | head -1 | cut -d: -f2 | tr -d '= ')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION"    >> "$GITHUB_OUTPUT"
+          echo "zapret2 version: $VERSION"
+
+  build:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - bin_subdir: linux-arm64
+            openwrt_arches: aarch64_cortex-a53
+          - bin_subdir: linux-x86_64
+            openwrt_arches: x86_64
+          - bin_subdir: linux-mipsel
+            openwrt_arches: mipsel_24kc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup packaging tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get update -qq
+          sudo -E apt-get install -y build-essential fakeroot libssl-dev meson ninja-build
+          git clone https://git.alpinelinux.org/apk-tools apk-tools-src
+          pushd apk-tools-src
+          git checkout b5a31c0d865342ad80be10d68f1bb3d3ad9b0866
+          meson setup build \
+            -Db_lto=true -Dcompressed-help=false -Ddocs=disabled -Dhelp=disabled \
+            -Dlua_version=disabled -Ddefault_library=static -Durl_backend=wget \
+            -Dzstd=false -Dpython=disabled -Dtests=disabled -Dcrypto_backend=openssl
+          ninja -C build
+          sudo meson install -C build --strip
+          popd
+          curl -fsSL "https://raw.githubusercontent.com/openwrt/openwrt/master/scripts/ipkg-build" \
+            | sudo tee /usr/local/bin/ipkg-build > /dev/null
+          sudo chmod +x /usr/local/bin/ipkg-build
+
+      - name: Download prebuilt zapret2 binaries
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          wget -q "https://github.com/bol-van/zapret2/releases/download/${TAG}/zapret2-${TAG}-openwrt-embedded.tar.gz" -O emb.tar.gz
+          mkdir -p emb
+          tar xzf emb.tar.gz -C emb --strip-components=1
+
+      - name: Setup APK signing key
+        env:
+          SIGN_PRIVATE_KEY: ${{ secrets.SIGN_PRIVATE_KEY }}
+        run: |
+          [ -z "$SIGN_PRIVATE_KEY" ] && exit 0
+          printf '%s\n' "$SIGN_PRIVATE_KEY" > /tmp/sign.raw
+          if openssl pkey -in /tmp/sign.raw -noout 2>/dev/null; then
+            cp /tmp/sign.raw /tmp/sign.key
+          elif base64 -d /tmp/sign.raw > /tmp/sign.dec 2>/dev/null && openssl pkey -in /tmp/sign.raw -noout 2>/dev/null; then
+            cp /tmp/sign.dec /tmp/sign.key
+          else
+            echo "::error::SIGN_PRIVATE_KEY must be a PEM private key"
+            exit 1
+          fi
+          chmod 600 /tmp/sign.key
+          echo "APK_SIGN_KEY=/tmp/sign.key" >> "$GITHUB_ENV"
+
+      - name: Build packages
+        run: |
+          bash .github/build-zapret2.sh \
+            "${{ needs.meta.outputs.version }}" \
+            "$PWD/emb" \
+            "${{ matrix.bin_subdir }}" \
+            "${{ matrix.openwrt_arches }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkgs-${{ matrix.bin_subdir }}
+          path: .github/out/
+          if-no-files-found: error
+
+  luci:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup packaging tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get update -qq
+          sudo -E apt-get install -y build-essential fakeroot libssl-dev meson ninja-build
+          git clone https://git.alpinelinux.org/apk-tools apk-tools-src
+          pushd apk-tools-src
+          git checkout b5a31c0d865342ad80be10d68f1bb3d3ad9b0866
+          meson setup build \
+            -Db_lto=true -Dcompressed-help=false -Ddocs=disabled -Dhelp=disabled \
+            -Dlua_version=disabled -Ddefault_library=static -Durl_backend=wget \
+            -Dzstd=false -Dpython=disabled -Dtests=disabled -Dcrypto_backend=openssl
+          ninja -C build
+          sudo meson install -C build --strip
+          popd
+          curl -fsSL "https://raw.githubusercontent.com/openwrt/openwrt/master/scripts/ipkg-build" \
+            | sudo tee /usr/local/bin/ipkg-build > /dev/null
+          sudo chmod +x /usr/local/bin/ipkg-build
+      - name: Setup APK signing key
+        env:
+          SIGN_PRIVATE_KEY: ${{ secrets.SIGN_PRIVATE_KEY }}
+        run: |
+          [ -z "$SIGN_PRIVATE_KEY" ] && exit 0
+          printf '%s\n' "$SIGN_PRIVATE_KEY" > /tmp/sign.raw
+          openssl pkey -in /tmp/sign.raw -noout 2>/dev/null || { base64 -d /tmp/sign.raw > /tmp/sign.dec && cp /tmp/sign.dec /tmp/sign.key; }
+          [ -f /tmp/sign.key ] || cp /tmp/sign.raw /tmp/sign.key
+          chmod 600 /tmp/sign.key
+          echo "APK_SIGN_KEY=/tmp/sign.key" >> "$GITHUB_ENV"
+      - name: Build luci-app-zapret2 (noarch)
+        run: bash .github/build-luci-zapret2.sh "${{ needs.meta.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkgs-luci
+          path: .github/out/
+          if-no-files-found: error
+
+  verify:
+    needs: [meta, build, luci]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkgs-*
+          merge-multiple: true
+          path: packages/
+      - name: Smoke test packages
+        run: bash .github/smoke-test.sh packages "${{ needs.meta.outputs.version }}"
+
+  release:
+    needs: [meta, build, luci, verify]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkgs-*
+          merge-multiple: true
+          path: packages/
+      - name: Publish public signing key
+        env:
+          SIGN_PRIVATE_KEY: ${{ secrets.SIGN_PRIVATE_KEY }}
+        run: |
+          [ -z "$SIGN_PRIVATE_KEY" ] && { echo "No signing key — packages are unsigned."; exit 0; }
+          printf '%s\n' "$SIGN_PRIVATE_KEY" > /tmp/sign.raw
+          openssl pkey -in /tmp/sign.raw -noout 2>/dev/null || { base64 -d /tmp/sign.raw > /tmp/sign.dec && mv /tmp/sign.dec /tmp/sign.raw; }
+          openssl pkey -in /tmp/sign.raw -pubout -out packages/zapret2-routerich.pub
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: ${{ needs.meta.outputs.tag }}
+          body: |
+            ### zapret2 ${{ needs.meta.outputs.tag }} — Routerich edition
+
+            Packages for OpenWrt with the full Routerich LuCI interface and
+            Routerich-style UCI management. Built from the sources in this repo.
+
+            Supported architectures: `aarch64_cortex-a53`, `x86_64`, `mipsel_24kc`.
+
+            Check your architecture:
+            ```
+            . /etc/openwrt_release && echo "$DISTRIB_ARCH"
+            ```
+
+            Install `zapret2_<arch>.ipk` (or `.apk`) plus the noarch
+            `luci-app-zapret2` package. On apk systems without our signature,
+            use `apk add --allow-untrusted`.
+
+            On x86_64 and mipsel_24kc the optional strategy-finder and
+            payload-generator tabs are hidden; the classic blockcheck works everywhere.
+          files: |
+            packages/*.ipk
+            packages/*.apk
+            packages/*.pub

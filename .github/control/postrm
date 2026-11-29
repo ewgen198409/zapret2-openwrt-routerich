@@ -1,0 +1,6 @@
+#!/bin/sh
+# keep a copy of the active config when the package is removed
+if [ -z "${IPKG_INSTROOT}" ] && [ -f /opt/zapret2/config ]; then
+	cp -f /opt/zapret2/config /opt/zapret2/config.backup
+fi
+exit 0

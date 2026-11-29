@@ -1,0 +1,9 @@
+*.ipk
+*.apk
+*.pub
+emb/
+emb.tar.gz
+.github/out/
+apk-tools-src/
+__pycache__/
+*.pyc

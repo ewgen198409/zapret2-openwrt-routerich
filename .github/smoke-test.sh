@@ -1,0 +1,85 @@
+#!/bin/bash
+# Static verification of the produced IPK packages.
+# Usage: smoke-test.sh <packages_dir> <expected_version>
+
+set -eo pipefail
+
+PKGDIR="$1"
+VERSION="$2"
+ARCHES='aarch64_cortex-a53 x86_64 mipsel_24kc'
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+for arch in $ARCHES; do
+	ipk="$PKGDIR/zapret2_${arch}.ipk"
+	[ -f "$ipk" ] || fail "missing $ipk"
+
+	work="$(mktemp -d)"
+	tar -xzf "$ipk" -C "$work" 2>/dev/null
+	tar -xzf "$work/data.tar.gz" -C "$work" 2>/dev/null
+	tar -xzf "$work/control.tar.gz" -C "$work" 2>/dev/null
+
+	grep -qx "Version: $VERSION" "$work/control" || fail "$arch: wrong version"
+	grep -qx "Architecture: $arch" "$work/control" || fail "$arch: wrong architecture"
+	grep -q '^Depends:.*kmod-nft-queue' "$work/control" || fail "$arch: missing kernel deps"
+
+	for f in \
+		etc/init.d/zapret2 \
+		etc/config/zapret2 \
+		etc/uci-defaults/99-zapret2 \
+		opt/zapret2/init.d/openwrt/uci2config \
+		opt/zapret2/defaults/zapret2.uci \
+		opt/zapret2/nfq2/nfqws2 \
+		opt/zapret2/mdig/mdig \
+		opt/zapret2/lua/zapret-lib.lua \
+		opt/zapret2/blockcheck2.sh \
+		usr/bin/zapret2; do
+		[ -f "$work/$f" ] || fail "$arch: missing $f"
+	done
+
+	[ -z "$(find "$work/opt/zapret2/lua" -name '*.lua.gz' -print -quit)" ] || fail "$arch: stale compressed lua scripts"
+
+	if [ "$arch" = 'aarch64_cortex-a53' ]; then
+		file "$work/opt/zapret2/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder binary missing"
+	else
+		head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder stub missing"
+		file "$work/opt/zapret2/zapret2-finder" | grep -q 'ELF' && fail "$arch: wrong finder architecture"
+	fi
+
+	for s in "$work"/preinst "$work"/postinst "$work"/prerm "$work"/postrm "$work"/usr/bin/zapret2 "$work"/opt/zapret2/init.d/openwrt/uci2config; do
+		[ -f "$s" ] || continue
+		head -c 2 "$s" | grep -q '#!' && sh -n "$s" || true
+	done
+	grep -q "VERSION='$VERSION'" "$work/usr/bin/zapret2" || fail "$arch: CLI version not substituted"
+	rm -rf "$work"
+	echo "OK: zapret2_${arch}.ipk"
+done
+
+luci="$PKGDIR/luci-app-zapret2.ipk"
+[ -f "$luci" ] || fail 'missing luci-app-zapret2.ipk'
+work="$(mktemp -d)"
+tar -xzf "$luci" -C "$work" 2>/dev/null
+tar -xzf "$work/data.tar.gz" -C "$work" 2>/dev/null
+tar -xzf "$work/control.tar.gz" -C "$work" 2>/dev/null
+grep -qx "Version: $VERSION" "$work/control" || fail 'luci: wrong version'
+grep -qx 'Architecture: all' "$work/control" || fail 'luci: wrong architecture'
+for f in \
+	www/luci-static/resources/view/zapret2/loader.js \
+	www/luci-static/resources/view/zapret2/app.js \
+	www/luci-static/resources/view/zapret2/service.js \
+	www/luci-static/resources/view/zapret2/scripts.js \
+	www/luci-static/resources/view/zapret2/version.json \
+	usr/share/luci/menu.d/luci-app-zapret2.json \
+	usr/share/rpcd/acl.d/luci-app-zapret2.json \
+	usr/share/ucitrack/luci-app-zapret2.json; do
+	[ -f "$work/$f" ] || fail "luci: missing $f"
+done
+grep -q "$VERSION" "$work/www/luci-static/resources/view/zapret2/version.json" || fail 'luci: version.json not updated'
+if command -v node >/dev/null 2>&1; then
+	for js in "$work"/www/luci-static/resources/view/zapret2/*.js; do
+		node --check "$js" || fail "luci: invalid JS $js"
+	done
+fi
+rm -rf "$work"
+echo 'OK: luci-app-zapret2.ipk'
+echo 'All smoke tests passed.'

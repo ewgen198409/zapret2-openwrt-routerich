@@ -1,0 +1,8 @@
+#!/bin/sh
+# Optional helper: the payload generator binary is only shipped for aarch64.
+# Returning failure from --device-check makes LuCI hide the "Payload generator" tab.
+if [ "${1:-}" = '--device-check' ]; then
+	exit 1
+fi
+echo 'zapret2-payloadgen is not available for this architecture' >&2
+exit 1

@@ -1,0 +1,209 @@
+/**
+ * zapret2 LuCI styles
+ */
+
+/* File editors: stacked labels and full-width fields; the theme sizes the modal. */
+.zapret2-editor-modal .cbi-value {
+    display: block;
+}
+
+.zapret2-editor-modal .cbi-value-title {
+    display: block;
+    float: none;
+    width: auto;
+    margin-bottom: .5em;
+    text-align: start;
+}
+
+.zapret2-editor-modal .cbi-value-field {
+    margin: 0;
+}
+
+.zapret2-editor-modal input.cbi-input-text,
+.zapret2-editor-modal select.cbi-input-select,
+.zapret2-editor-modal textarea.cbi-input-textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+
+/* Settings section: uniform input width */
+.cbi-section > .table input.cbi-input-text {
+    width: 300px;
+}
+
+/* Blockcheck option groups */
+fieldset.bc2-group {
+    border: none;
+    padding: 6px 12px 10px;
+    margin-bottom: 8px;
+}
+
+.bc2-group legend {
+    font-weight: bold;
+    padding: 0 6px;
+    font-size: 90%;
+}
+
+.bc2-field,
+.zapret2-multiselect {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.bc2-field {
+    margin-bottom: 4px;
+}
+
+.bc2-field > .cbi-input-text,
+.bc2-field > .cbi-input-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.bc2-checkbox {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    margin-right: 15px;
+    cursor: pointer;
+}
+
+.bc2-checkbox input[type="checkbox"] {
+    flex-shrink: 0;
+    margin: 0 6px 0 0;
+    position: relative;
+}
+
+.zapret2-multiselect > .cbi-dropdown {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Shared live log viewer */
+.zapret2-log-viewer {
+    box-sizing: border-box;
+    width: 100%;
+    height: 400px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    background: #1a1a2e;
+    color: #e0e0e0;
+    border-radius: 3px;
+}
+
+.zapret2-log-line {
+    opacity: 0.85;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* Custom script activation editor */
+.zapret2-script-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.zapret2-script-panel {
+    min-width: 0;
+}
+
+.zapret2-script-panel h4 {
+    margin: 0 0 8px;
+}
+
+.zapret2-script-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.zapret2-script-controls .cbi-button {
+    min-width: 84px;
+}
+
+.zapret2-script-control-panel h4 {
+    visibility: hidden;
+}
+
+.zapret2-script-control-table .th,
+.zapret2-script-control-table .td {
+    text-align: center;
+}
+
+.zapret2-script-select {
+    width: 28px;
+    text-align: center;
+}
+
+.zapret2-script-create {
+    margin-top: 16px;
+}
+
+@media screen and (max-width: 700px) {
+    .zapret2-script-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .zapret2-script-controls {
+        align-items: center;
+    }
+
+    .zapret2-script-control-panel h4 {
+        display: none;
+    }
+}
+
+/* Use the available tab width, including space taken by the LuCI sidebar. */
+#cbi-zapret2-strategy {
+    container: zapret2-service / inline-size;
+    min-width: 0;
+}
+
+@container zapret2-service (max-width: 1100px) {
+    .cbi-section-table .cbi-section-actions {
+        width: auto !important;
+        min-width: 0 !important;
+        white-space: normal;
+    }
+
+    .cbi-section-table .cbi-section-actions > div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 4px;
+    }
+
+    .cbi-section-table .cbi-section-actions > div > .cbi-button {
+        margin: 0;
+    }
+}
+
+/* Keep all fields in the theme's mobile cards. */
+@media screen and (min-width: 601px) {
+    @container zapret2-service (max-width: 1100px) {
+        .cbi-section-table [data-name="filter_l3"],
+        .cbi-section-table [data-name="protocol"] {
+            display: none;
+        }
+    }
+
+    @container zapret2-service (max-width: 800px) {
+        .cbi-section-table [data-name="filter_l7"],
+        .cbi-section-table [data-name="_lists"] {
+            display: none;
+        }
+    }
+}
