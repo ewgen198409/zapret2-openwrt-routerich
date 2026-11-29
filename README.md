@@ -21,7 +21,7 @@
 ## Что внутри
 
 - `zapret2/` — Makefile Андреича с пином версии/коммита上游 (используется CI и `watch-upstream.yml`);
-- `routerich/` — UCI-схема (`defaults/zapret2.uci`), `uci2config`, обновлённый `/etc/init.d/zapret2`,
+- `zapret2/etc`, `zapret2/opt`, `zapret2/lib` — UCI-схема (`defaults/zapret2.uci`), `uci2config`, обновлённый `/etc/init.d/zapret2`,
   дополнительные списки, скрипты и блоблы из пакета Routerich;
 - `luci-app-zapret2/` — исходники полного LuCI Routerich (JS/CSS/JSON/lmo);
 - `helpers/generic/zapret2` — свой POSIX-shell менеджер вместо проприетарного

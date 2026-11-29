@@ -16,7 +16,7 @@ OPENWRT_ARCHES="$4"
 SCRIPT_DIR="$(cd "$(dirname "$0")"; pwd)"
 REPO="$SCRIPT_DIR/.."
 CTRL="$SCRIPT_DIR/control"
-ROUTERICH="$REPO/routerich"
+OVERLAY="$REPO/zapret2"
 HELPERS="$REPO/helpers"
 OUT_DIR="$SCRIPT_DIR/out"
 ZD="opt/zapret2"
@@ -55,7 +55,7 @@ stage_base() {
 
 	# --- Routerich management layer overlay ---
 	mkdir -p "$D/opt"
-	cp -a "$ROUTERICH/opt/." "$D/opt/"
+	cp -a "$OVERLAY/opt/." "$D/opt/"
 	# never let the aarch64 blobs from the vendor package leak into other builds
 	rm -f "$D/$ZD/nfq2/nfqws2" "$D/$ZD/ip2net/ip2net" "$D/$ZD/mdig/mdig"
 	install -Dm755 "$BINDIR/nfqws2" "$D/$ZD/nfq2/nfqws2"
@@ -63,8 +63,8 @@ stage_base() {
 	install -Dm755 "$BINDIR/mdig"   "$D/$ZD/mdig/mdig"
 	rm -f "$D/$ZD/zapret2-finder" "$D/$ZD/zapret2-payloadgen" "$D/$ZD/config.default"
 	rm -f "$D/$ZD"/lua/*.lua.gz
-	cp -a "$ROUTERICH/etc/." "$D/etc/"
-	cp -a "$ROUTERICH/lib/." "$D/lib/"
+	cp -a "$OVERLAY/etc/." "$D/etc/"
+	cp -a "$OVERLAY/lib/." "$D/lib/"
 
 	# --- architecture-independent management CLI ---
 	mkdir -p "$D/usr/bin"
