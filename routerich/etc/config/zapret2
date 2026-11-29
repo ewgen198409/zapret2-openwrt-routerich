@@ -214,6 +214,70 @@ config blob 'blob_tls_clienthello_www_onetrust_com'
 	option path '/opt/zapret2/files/fake/tls_clienthello_www_onetrust_com.bin'
 	option enabled '1'
 
+config blob 'blob_ACTIVE_GAME_UDP'
+	option path '/opt/zapret2/files/fake/ACTIVE_GAME_UDP.bin'
+	option enabled '0'
+
+config blob 'blob_bgp_open'
+	option path '/opt/zapret2/files/fake/bgp_open.bin'
+	option enabled '0'
+
+config blob 'blob_bitcoin'
+	option path '/opt/zapret2/files/fake/bitcoin.bin'
+	option enabled '0'
+
+config blob 'blob_dns'
+	option path '/opt/zapret2/files/fake/dns.bin'
+	option enabled '0'
+
+config blob 'blob_dtls_serverhello'
+	option path '/opt/zapret2/files/fake/dtls_serverhello.bin'
+	option enabled '0'
+
+config blob 'blob_ntp4'
+	option path '/opt/zapret2/files/fake/ntp4.bin'
+	option enabled '0'
+
+config blob 'blob_quic2_example_com'
+	option path '/opt/zapret2/files/fake/quic2_example_com.bin'
+	option enabled '0'
+
+config blob 'blob_quic_initial_dbankcloud_ru'
+	option path '/opt/zapret2/files/fake/quic_initial_dbankcloud_ru.bin'
+	option enabled '0'
+
+config blob 'blob_rtsp_options'
+	option path '/opt/zapret2/files/fake/rtsp_options.bin'
+	option enabled '0'
+
+config blob 'blob_sip_register'
+	option path '/opt/zapret2/files/fake/sip_register.bin'
+	option enabled '0'
+
+config blob 'blob_smtp_ehlo'
+	option path '/opt/zapret2/files/fake/smtp_ehlo.bin'
+	option enabled '0'
+
+config blob 'blob_snmp_get_next_request'
+	option path '/opt/zapret2/files/fake/snmp_get_next_request.bin'
+	option enabled '0'
+
+config blob 'blob_tls_alert'
+	option path '/opt/zapret2/files/fake/tls_alert.bin'
+	option enabled '0'
+
+config blob 'blob_tls_clienthello_google_com_tlsrec'
+	option path '/opt/zapret2/files/fake/tls_clienthello_google_com_tlsrec.bin'
+	option enabled '0'
+
+config blob 'blob_tls_clienthello_max_ru'
+	option path '/opt/zapret2/files/fake/tls_clienthello_max_ru.bin'
+	option enabled '0'
+
+config blob 'blob_tls_serverhello_google_com_tls13'
+	option path '/opt/zapret2/files/fake/tls_serverhello_google_com_tls13.bin'
+	option enabled '0'
+
 config strategy 'Domain_TLS'
 	option enabled '1'
 	option port '443'
