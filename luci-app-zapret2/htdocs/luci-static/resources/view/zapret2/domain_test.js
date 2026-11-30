@@ -1,10 +1,10 @@
 'use strict';
-'require view';
+'require baseclass';
 'require form';
 'require fs';
 'require ui';
 
-return view.extend({
+return baseclass.extend({
     createDomainTestTab: function(map) {
         var self = this;
         var s = map.section(form.TypedSection, '_domaintest_tab', _('Domain Test'));
@@ -70,7 +70,6 @@ return view.extend({
 
         return E('div', { 'class': 'zapret-app fade-in' }, [
             E('div', { 'class': 'cbi-section' }, [
-                E('div', { 'class': 'cbi-section-title' }, _('Domain Test')),
                 E('div', { 'class': 'cbi-section-descr' }, _('Test availability of domains with current zapret2 configuration. Domains listed in MagiTrickle are routed via WARP/VLESS and bypass zapret2.')),
                 E('div', { 'style': 'margin-bottom: 10px;' }, [
                     E('label', { 'for': 'domains_input' }, _('Domains (space separated):')),
