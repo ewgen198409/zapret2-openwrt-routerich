@@ -86,6 +86,12 @@ function parseQnumCounts(qnumInfo) {
 	}
 	return { main: mainCount, custom: customCount };
 }
+var callServiceStatus = rpc.declare({
+	object: 'service',
+	method: 'list',
+	params: ['name'],
+	expect: { '': {} }
+});
 function updateServiceStatus() {
 	if (_statusUpdateInProgress) return Promise.resolve();
 	_statusUpdateInProgress = true;
@@ -95,52 +101,99 @@ function updateServiceStatus() {
 			'for pid in $(pgrep nfqws2 2>/dev/null); do ' +
 			'cat /proc/$pid/cmdline 2>/dev/null | tr "\\0" " " | grep -o "qnum=[0-9]*" | head -1; ' +
 			'done'
-		]), { stdout: '' })
-		]).then(function(results) {
+		]), { stdout: '' }),
+		L.resolveDefault(callServiceStatus('zapret2'), {})
+	]).then(function(results) {
 		var pids = (results[0].stdout || '').trim();
 		var processCount = pids ? pids.split('\n').length : 0;
 		var qnumInfo = (results[1].stdout || '').trim();
-		var running = processCount > 0;
+		var instances = (results[2] && results[2].zapret2 && results[2].zapret2.instances) || {};
+		var instanceNames = Object.keys(instances);
+		var totalInstances = instanceNames.length;
+		var runningInstances = instanceNames.filter(function(name) {
+			return !!instances[name].running;
+		}).length;
+		var running = processCount > 0 || runningInstances > 0;
 		var counts = parseQnumCounts(qnumInfo);
-		var mainCount = counts.main;
-		var customCount = counts.custom;
-		var statusText;
-		if (running) {
-			var parts = [];
-			if (mainCount > 0) {
-				parts.push('main');
-			}
-			if (customCount > 0) {
-				parts.push(customCount + ' custom ' + (customCount === 1 ? 'script' : 'scripts'));
-			}
-			if (parts.length > 0) {
-				statusText = _('Running') + ': ' + parts.join(' + ');
+
+		return checkConfigError(false, false).then(function(configError) {
+			var healthy = totalInstances > 0
+				? (runningInstances === totalInstances)
+				: (processCount > 0);
+			if ((configError || '').trim())
+				healthy = false;
+
+			var statusText;
+			if (totalInstances > 0) {
+				statusText = _('Running') + ': ' + runningInstances + '/' + totalInstances;
+			} else if (running) {
+				var parts = [];
+				if (counts.main > 0)
+					parts.push('main');
+				if (counts.custom > 0)
+					parts.push(counts.custom + ' custom ' + (counts.custom === 1 ? 'script' : 'scripts'));
+				statusText = _('Running') + ': ' + (parts.length > 0
+					? parts.join(' + ')
+					: processCount + ' ' + (processCount === 1 ? 'instance' : 'instances'));
 			} else {
-				statusText = _('Running') + ': ' + processCount + ' ' + (processCount === 1 ? 'instance' : 'instances');
+				statusText = _('Inactive');
 			}
-		} else {
-			statusText = _('Inactive');
-		}
-		var statusLabel = document.getElementById('zapret2-status-label');
-		if (statusLabel) {
-			statusLabel.className = running ? 'label label-success' : 'label label-danger';
-			statusLabel.textContent = statusText;
-		}
-		var startBtn = document.getElementById('zapret2-start-btn');
-		var stopBtn = document.getElementById('zapret2-stop-btn');
-		if (startBtn) {
-			startBtn.disabled = running;
-			startBtn.classList.remove('spinning');
-		}
+
+			var statusLabel = document.getElementById('zapret2-status-label');
+			if (statusLabel) {
+				statusLabel.className = 'label';
+				statusLabel.style.background = (running && healthy) ? '#4a8f1f' : '#c0392b';
+				statusLabel.style.color = '#fff';
+				statusLabel.textContent = statusText;
+			}
+			var startBtn = document.getElementById('zapret2-start-btn');
+			var stopBtn = document.getElementById('zapret2-stop-btn');
+			if (startBtn) {
+				startBtn.disabled = running;
+				startBtn.classList.remove('spinning');
+			}
 			if (stopBtn) {
 				stopBtn.disabled = !running;
 				stopBtn.classList.remove('spinning');
 			}
-			return checkConfigError(false, false);
-		}).finally(function() {
+		});
+	}).finally(function() {
 		_statusUpdateInProgress = false;
 	});
 }
+function updateStrategyStatus(showDetails) {
+	var label = document.getElementById('zapret2-strategy-status');
+	if (!label)
+		return Promise.resolve();
+
+	return fs.exec('/usr/bin/zapret2', ['validate-strategies']).then(function(res) {
+		if (res && res.code !== 0)
+			throw new Error(res.stderr || _('Strategy check failed'));
+		var data = JSON.parse(res.stdout || '{}');
+		var total = Number(data.total) || 0;
+		var ok = Number(data.ok) || 0;
+		var healthy = total > 0 && ok === total;
+		label.textContent = _('Strategies') + ': ' + ok + '/' + total;
+		label.style.background = healthy ? '#4a8f1f' : '#c0392b';
+		label.style.color = '#fff';
+		var errors = (data.errors || []).map(function(item) {
+			return item.name + ': ' + item.error;
+		});
+		label.title = errors.length ? errors.join('\n') : _('All strategies verified');
+		if (showDetails && errors.length) {
+			ui.addTimeLimitedNotification(null,
+				E('pre', { 'style': 'white-space:pre-wrap;margin:0;' }, errors.join('\n')), 8000, 'error');
+		}
+	}).catch(function(e) {
+		label.textContent = _('Strategies') + ': -';
+		label.style.background = '#c0392b';
+		label.style.color = '#fff';
+		label.title = _('Strategy check failed') + ': ' + (e && e.message || e);
+	});
+}
+document.addEventListener('zapret2-strategies-changed', function() {
+	updateStrategyStatus();
+});
 var callInitAction = rpc.declare({
 	object: 'luci',
 	method: 'setInitAction',
@@ -191,7 +244,10 @@ function runInitAction(button, action, onSuccess) {
 	return callInitAction('zapret2', action).then(function(result) {
 		if (result !== true)
 			throw new Error(_('Init script returned an error'));
-		return onSuccess ? onSuccess() : null;
+		return Promise.resolve(onSuccess ? onSuccess() : null).then(function() {
+			if (action === 'start' || action === 'restart' || action === 'reload')
+				return updateStrategyStatus();
+		});
 	}).catch(function(error) {
 		return showActionError(action, error);
 	}).finally(function() {
@@ -268,17 +324,20 @@ function renderServiceStatus(initStatus, processCount, qnumInfo) {
 			E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td left', 'width': '33%' }, _('Status')),
 				E('td', { 'class': 'td right' },
-					E('span', { 'id': 'zapret2-status-label', 'class': running ? 'label label-success' : 'label label-danger' },
-						statusText
-					)
+					E('span', {
+						'id': 'zapret2-status-label',
+						'class': 'label',
+						'style': 'background:' + (running ? '#4a8f1f' : '#c0392b') + ';color:#fff;'
+					}, statusText)
 				)
 			]),
 			E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td left' }, _('Autostart')),
 				E('td', { 'class': 'td right' },
-					E('span', { 'class': enabled ? 'label label-success' : 'label label-warning' },
-						enabled ? _('Enabled') : _('Disabled')
-					)
+					E('span', {
+						'class': 'label',
+						'style': 'background:' + (enabled ? '#4a8f1f' : '#c0392b') + ';color:#fff;'
+					}, enabled ? _('Enabled') : _('Disabled'))
 				)
 			])
 		]),
@@ -511,6 +570,7 @@ function renderStrategyRestoreModal(map) {
 							});
 						}).then(function() {
 							ui.changes.init();
+							updateStrategyStatus();
 							ui.addTimeLimitedNotification(null,
 								E('p', {}, _('Strategies restored from') + ': ' + checked.value), 8000, 'info');
 						}).catch(function(e) {
@@ -814,7 +874,9 @@ return baseclass.extend({
 		s.render = function() {
 			var self = this;
 			return originalRender.apply(this, arguments).then(function(el) {
-				var strategiesHeader = E('h3', { 'style': 'margin-top: 0.5em; margin-bottom: 0.5em;' }, _('Strategies'));
+				var strategiesHeader = E('h3', {
+					'style': 'margin-top: 0.5em; margin-bottom: 0.5em;'
+				}, _('Strategies'));
 				el.insertBefore(strategiesHeader, el.firstChild);
 				var settingsEl = renderSettingsSection();
 				el.appendChild(settingsEl);
@@ -826,6 +888,21 @@ return baseclass.extend({
 				// Sync data-name from td cells to th headers for CSS responsive hiding
 				var firstRow = el.querySelector('tr.cbi-section-table-row');
 				var headerRow = el.querySelector('tr.cbi-section-table-titles');
+				if (headerRow) {
+					var headerCells = headerRow.querySelectorAll('th.cbi-section-table-cell');
+					var targetCell = headerCells[headerCells.length - 1];
+					if (targetCell) {
+						targetCell.style.position = 'relative';
+						targetCell.style.paddingRight = '120px';
+						targetCell.appendChild(E('span', {
+							'id': 'zapret2-strategy-status',
+							'class': 'label',
+							'style': 'position:absolute;right:12px;top:50%;transform:translateY(-50%);background:#c0392b;color:#fff;white-space:nowrap;cursor:pointer;',
+							'title': _('Checking strategies...'),
+							'click': function() { updateStrategyStatus(true); }
+						}, _('Strategies') + ': -'));
+					}
+				}
 				if (firstRow && headerRow) {
 					var tds = firstRow.querySelectorAll('td[data-name]');
 					var ths = headerRow.querySelectorAll('th.cbi-section-table-cell');
@@ -836,19 +913,13 @@ return baseclass.extend({
 							ths[idx].setAttribute('data-name', name);
 					});
 				}
+				window.setTimeout(function() { updateStrategyStatus(); }, 0);
 				return el;
 			});
 		};
 		s.renderSectionAdd = function(extra_class) {
 			var el = form.GridSection.prototype.renderSectionAdd.apply(this, arguments);
 			var sectionMap = this.map;
-			var addRow = el.querySelector('.cbi-section-create') || el;
-			var actionRow = E('div', {
-				'style': 'display:flex; align-items:center; width:100%; box-sizing:border-box; clear:both;'
-			});
-			var secondaryTools = E('div', {
-				'style': 'display:flex; align-items:center; gap:10px;'
-			});
 			var blobsBtn = E('button', {
 				'class': 'btn cbi-button',
 				'click': function(ev) {
@@ -856,7 +927,8 @@ return baseclass.extend({
 					renderBlobsModal();
 				}
 			}, _('Blobs'));
-			secondaryTools.appendChild(blobsBtn);
+			blobsBtn.style.marginLeft = '10px';
+			el.appendChild(blobsBtn);
 			var luaBtn = E('button', {
 				'class': 'btn cbi-button',
 				'click': function(ev) {
@@ -864,8 +936,8 @@ return baseclass.extend({
 					renderLuaModal(sectionMap);
 				}
 			}, _('Lua'));
-			secondaryTools.appendChild(luaBtn);
-			actionRow.appendChild(secondaryTools);
+			luaBtn.style.marginLeft = '10px';
+			el.appendChild(luaBtn);
 			var tools = E('div', { 'style': 'display:flex; gap:6px; margin-left:auto;' });
 			var flowsealBtn = E('button', {
 				'class': 'btn cbi-button cbi-button-action',
@@ -895,9 +967,18 @@ return baseclass.extend({
 				}
 			}, _('Restore'));
 			tools.appendChild(restoreBtn);
-			actionRow.appendChild(tools);
-			addRow.appendChild(actionRow);
-			secondaryTools.style.marginRight = 'auto';
+			el.appendChild(tools);
+			el.style.display = 'flex';
+			el.style.width = '100%';
+			el.style.alignItems = 'center';
+			Array.prototype.forEach.call(el.children, function(child) {
+				if (child !== tools)
+					child.style.flex = '0 0 auto';
+			});
+			var nameInput = el.querySelector('input.cbi-section-create-name');
+			if (nameInput)
+				nameInput.style.width = '160px';
+			tools.style.flex = '0 0 auto';
 			tools.style.marginLeft = 'auto';
 			return el;
 		};
@@ -908,11 +989,16 @@ return baseclass.extend({
 				ui.addNotification(null, E('p', result), 'error');
 				return Promise.resolve();
 			}
-			return form.GridSection.prototype.handleAdd.apply(this, [ev, name.trim()]);
+			return Promise.resolve(form.GridSection.prototype.handleAdd.apply(this, [ev, name.trim()])).then(function() {
+				return updateStrategyStatus();
+			});
 		};
 		s.handleRemove = function(section_id, ev) {
+			var map = this.map;
 			uci.remove('zapret2', section_id);
-			return this.map.save();
+			return map.save().then(function() {
+				return updateStrategyStatus();
+			});
 		};
 		s.renderRowActions = function(section_id) {
 			var tdEl = form.GridSection.prototype.renderRowActions.apply(this, [section_id]);
@@ -951,6 +1037,8 @@ return baseclass.extend({
 					return gridSection.map.load();
 				}).then(function() {
 					return gridSection.map.reset();
+				}).then(function() {
+					return updateStrategyStatus();
 				});
 			});
 			var btnContainer = tdEl.lastElementChild || tdEl;

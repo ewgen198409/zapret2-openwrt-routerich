@@ -81,6 +81,7 @@ for f in \
 	www/luci-static/resources/view/zapret2/scripts.js \
 	www/luci-static/resources/view/zapret2/domain_test.js \
 	www/luci-static/resources/view/zapret2/flowseal.js \
+	www/luci-static/resources/view/zapret2/Ubuntu-Regular.ttf \
 	www/luci-static/resources/view/zapret2/version.json \
 	usr/share/luci/menu.d/luci-app-zapret2.json \
 	usr/share/rpcd/acl.d/luci-app-zapret2.json \

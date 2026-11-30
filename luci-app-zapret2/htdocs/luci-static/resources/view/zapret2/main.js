@@ -7,7 +7,7 @@ var LISTS_DIR = '/opt/zapret2/ipset';
 var BLOBS_DIR = '/opt/zapret2/files/fake';
 var LUA_DIR = '/opt/zapret2/lua';
 var LUA_BASE_SCRIPTS = ['zapret-lib.lua', 'zapret-antidpi.lua', 'zapret-auto.lua'];
-var ZAPRET2_LUCI_APP_VERSION = '1.0.8-r8';
+var ZAPRET2_LUCI_APP_VERSION = '1.0.8-r32';
 var callInitAction = rpc.declare({
 	object: 'luci',
 	method: 'setInitAction',
@@ -220,6 +220,7 @@ return baseclass.extend({
 		return Promise.resolve();
 	},
 	injectStyles: function() {
+		document.body.classList.add('zapret2-ubuntu-font');
 		if (!document.getElementById('zapret2-css')) {
 			var link = document.createElement('link');
 			link.id = 'zapret2-css';

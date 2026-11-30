@@ -450,6 +450,7 @@ function applyStrategies(files, map, log) {
 		return map.save().then(function() { return map.load(); }).then(function() { return map.reset(); });
 	}).then(function() {
 		ui.changes.init();
+		document.dispatchEvent(new Event('zapret2-strategies-changed'));
 		log('applied ' + all.length + ' strategies successfully');
 	});
 }

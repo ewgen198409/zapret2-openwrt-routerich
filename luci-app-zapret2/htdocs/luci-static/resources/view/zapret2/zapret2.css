@@ -2,6 +2,22 @@
  * zapret2 LuCI styles
  */
 
+@font-face {
+    font-family: 'Ubuntu';
+    src: url('Ubuntu-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+.zapret2-ubuntu-font,
+.zapret2-ubuntu-font button,
+.zapret2-ubuntu-font input,
+.zapret2-ubuntu-font select,
+.zapret2-ubuntu-font textarea {
+    font-family: 'Ubuntu', sans-serif;
+}
+
 /* File editors: stacked labels and full-width fields; the theme sizes the modal. */
 .zapret2-editor-modal .cbi-value {
     display: block;

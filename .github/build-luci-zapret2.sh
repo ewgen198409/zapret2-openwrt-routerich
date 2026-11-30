@@ -23,7 +23,7 @@ cp -a "$SRC/root/." "$BASE/usr/"
 
 # Keep every version marker in sync with the main zapret2 version.
 find "$BASE" -type f \( -name '*.js' -o -name '*.json' -o -name '*.css' \) -print0 |
-	xargs -0 -r sed -i "s/1\.0\.8-r8/${PKG_VERSION}-r8/g"
+	xargs -0 -r sed -i "s/1\.0\.8-r32/${PKG_VERSION}-r32/g"
 
 POSTINST="$SRC/control/postinst"
 PRERM="$SRC/control/prerm"

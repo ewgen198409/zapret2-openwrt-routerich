@@ -22,6 +22,7 @@ Commands:
   patch-apply   No-op (final scripts are shipped already patched)
   patch-revert  No-op
   scripts       List or apply custom script state
+  validate-strategies  Per-strategy nfqws2 --dry-run check (JSON)
   -v, --version Show version
   -h, --help    Show this help
 EOF
@@ -101,6 +102,58 @@ EOF
 	printf '\n  }\n}\n'
 }
 
+cmd_validate_strategies() {
+	local CONFIG="$BASE/config"
+	local NFQWS="$BASE/nfq2/nfqws2"
+	if [ ! -f "$CONFIG" ] || [ ! -x "$NFQWS" ]; then
+		printf '{"total":0,"ok":0,"errors":[{"name":"config","error":"config or nfqws2 missing"}]}\n'
+		return 0
+	fi
+
+	. "$CONFIG"
+	local flat_opt
+	flat_opt=$(printf '%s' "$NFQWS2_OPT" | tr '\n' ' ')
+	eval "set -- $flat_opt"
+
+	local global="--qnum=${QNUM:-300}"
+	local name='' block='' blocks=''
+	for t in "$@"; do
+		if [ "$t" = "--new" ]; then
+			[ -n "$name" ] && blocks="$blocks$name	$block
+"
+			name=''; block=''; continue
+		fi
+		case "$t" in
+			--name=*)
+				[ -n "$name" ] && blocks="$blocks$name	$block
+"
+				name=${t#--name=}; block=''
+				continue
+				;;
+		esac
+		if [ -n "$name" ]; then block="$block $t"; else global="$global $t"; fi
+	done
+	[ -n "$name" ] && blocks="$blocks$name	$block
+"
+
+	local total=0 ok=0 errs=''
+	while IFS="$(printf '\t')" read -r bname bargs; do
+		[ -z "$bname" ] && continue
+		total=$((total + 1))
+		out=$($NFQWS $global $bargs --dry-run 2>&1)
+		if [ $? -eq 0 ]; then
+			ok=$((ok + 1))
+		else
+			msg=$(printf '%s' "$out" | grep -v '^$' | tail -3 | tr '\n' ' ')
+			errs="$errs{\"name\":\"$(json_escape "$bname")\",\"error\":\"$(json_escape "$msg")\"},"
+		fi
+	done <<EOF
+$blocks
+EOF
+
+	printf '{"total":%d,"ok":%d,"errors":[%s]}\n' "$total" "$ok" "${errs%,}"
+}
+
 cmd=${1:-}
 case "$cmd" in
 	-v|--version|version) echo "zapret2 version $VERSION" ;;
@@ -109,6 +162,7 @@ case "$cmd" in
 	genconfig)            shift; exec "$UCI2CONFIG" "$@" ;;
 	reset)                [ -f "$DEFAULTS" ] || exit 1; uci -q revert zapret2; uci import zapret2 < "$DEFAULTS" && uci commit zapret2 && "$UCI2CONFIG" >/dev/null 2>&1 ;;
 	dump)                 cmd_dump ;;
+	validate-strategies)  cmd_validate_strategies ;;
 	patch-apply|patch-revert) exit 0 ;;
 	scripts)
 		case "${2:-}" in
