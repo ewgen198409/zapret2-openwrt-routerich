@@ -18,6 +18,10 @@ var _finderAvailable = false;
 var _payloadgenAvailable = false;
 var REPO_URL = 'https://github.com/ewgen198409/zapret2-openwrt-routerich';
 
+// Load zapret2 CSS and preload the Ubuntu font before the view is rendered,
+// otherwise the table is first painted with theme styles and then reflows.
+var _zapret2StylesReady = main.injectStyles();
+
 function restoreDefaults() {
 	var bar = E('div', {
 		'style': 'height: 8px; background: rgba(128,128,128,0.3); border-radius: 4px; overflow: hidden; margin: 0.5em 0 0.75em;'
@@ -132,7 +136,6 @@ function render(data) {
 	var blobFiles = data[3];
 	var luaFiles = data[4];
 	var version = data[5];
-	main.injectStyles();
 	return main.syncFilesWithUCI(listFiles, blobFiles, luaFiles).then(function() {
 		var description = _('DPI bypass tool with Lua scripting support.');
 		if (version) {
@@ -203,7 +206,9 @@ function render(data) {
 return view.extend({
 	load: load,
 	render: function(data) {
-		return render(data);
+		return _zapret2StylesReady.then(function() {
+			return render(data);
+		});
 	},
 	handleReset: function() {
 		return restoreDefaults();

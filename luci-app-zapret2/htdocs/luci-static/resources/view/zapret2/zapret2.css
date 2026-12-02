@@ -7,7 +7,7 @@
     src: url('Ubuntu-Regular.ttf') format('truetype');
     font-weight: 400;
     font-style: normal;
-    font-display: swap;
+    font-display: block;
 }
 
 .zapret2-ubuntu-font,
@@ -182,44 +182,35 @@ fieldset.bc2-group {
     }
 }
 
-/* Use the available tab width, including space taken by the LuCI sidebar. */
+/* Keep the strategy table geometry stable while the theme resizes #maincontent.
+   Proton2025 toggles .proton-grid-squeeze after a debounce; without these
+   overrides the action buttons wrap first and then jump back to one line. */
 #cbi-zapret2-strategy {
-    container: zapret2-service / inline-size;
     min-width: 0;
 }
 
-@container zapret2-service (max-width: 1100px) {
-    .cbi-section-table .cbi-section-actions {
-        width: auto !important;
-        min-width: 0 !important;
-        white-space: normal;
-    }
-
-    .cbi-section-table .cbi-section-actions > div {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 4px;
-    }
-
-    .cbi-section-table .cbi-section-actions > div > .cbi-button {
-        margin: 0;
-    }
+#cbi-zapret2-strategy.proton-grid-squeeze table.cbi-section-table th,
+#cbi-zapret2-strategy.proton-grid-squeeze table.cbi-section-table td {
+    padding: 8px 10px;
 }
 
-/* Keep all fields in the theme's mobile cards. */
-@media screen and (min-width: 601px) {
-    @container zapret2-service (max-width: 1100px) {
-        .cbi-section-table [data-name="filter_l3"],
-        .cbi-section-table [data-name="protocol"] {
-            display: none;
-        }
-    }
+#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .cbi-button,
+#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .btn,
+#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions button {
+    padding: 8px 10px !important;
+    font-size: 0.8rem !important;
+}
 
-    @container zapret2-service (max-width: 800px) {
-        .cbi-section-table [data-name="filter_l7"],
-        .cbi-section-table [data-name="_lists"] {
-            display: none;
-        }
-    }
+#cbi-zapret2-strategy .cbi-section-actions > div,
+#cbi-zapret2-strategy.proton-grid-squeeze .cbi-section-actions > div {
+    display: flex;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end;
+    gap: 4px;
+    row-gap: 0;
+}
+
+#cbi-zapret2-strategy .cbi-section-actions > div > .cbi-button,
+#cbi-zapret2-strategy.proton-grid-squeeze .cbi-section-actions > div > .cbi-button {
+    margin: 0;
 }

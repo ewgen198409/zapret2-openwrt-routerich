@@ -318,6 +318,18 @@
 				"/opt/zapret2/files/fake/*": [
 					"write",
 					"read"
+				],
+				"/tmp": [
+					"read",
+					"write",
+					"list",
+					"remove"
+				],
+				"/tmp/zapret2": [
+					"read",
+					"write",
+					"list",
+					"remove"
 				]
 			}
 		}

@@ -8,6 +8,8 @@ var BLOBS_DIR = '/opt/zapret2/files/fake';
 var LUA_DIR = '/opt/zapret2/lua';
 var LUA_BASE_SCRIPTS = ['zapret-lib.lua', 'zapret-antidpi.lua', 'zapret-auto.lua'];
 var ZAPRET2_LUCI_APP_VERSION = 'ZAPRET2_VERSION';
+var ZAPRET2_ASSET_REV = 'nofouc2';
+var _zapret2StylesReady = null;
 var callInitAction = rpc.declare({
 	object: 'luci',
 	method: 'setInitAction',
@@ -221,16 +223,41 @@ return baseclass.extend({
 	},
 	injectStyles: function() {
 		document.body.classList.add('zapret2-ubuntu-font');
-		if (!document.getElementById('zapret2-css')) {
-			var link = document.createElement('link');
-			link.id = 'zapret2-css';
-			link.rel = 'stylesheet';
-			link.href = L.resource('view/zapret2/zapret2.css');
-			if (ZAPRET2_LUCI_APP_VERSION.indexOf('ZAPRET2_VERSION') === -1) {
-				link.href += '?v=' + encodeURIComponent(ZAPRET2_LUCI_APP_VERSION);
-			}
-			document.head.appendChild(link);
+		if (!_zapret2StylesReady) {
+			_zapret2StylesReady = new Promise(function(resolve) {
+				var cssUrl = L.resource('view/zapret2/zapret2.css');
+				var fontUrl = L.resource('view/zapret2/Ubuntu-Regular.ttf');
+				var suffix = '?rev=' + ZAPRET2_ASSET_REV;
+				if (ZAPRET2_LUCI_APP_VERSION.indexOf('ZAPRET2_VERSION') === -1)
+					suffix += '&v=' + encodeURIComponent(ZAPRET2_LUCI_APP_VERSION);
+
+				if (!document.getElementById('zapret2-font-preload')) {
+					var preload = document.createElement('link');
+					preload.id = 'zapret2-font-preload';
+					preload.rel = 'preload';
+					preload.as = 'font';
+					preload.type = 'font/ttf';
+					preload.href = fontUrl;
+					preload.crossOrigin = 'anonymous';
+					document.head.appendChild(preload);
+				}
+
+				var link = document.getElementById('zapret2-css');
+				if (!link) {
+					link = document.createElement('link');
+					link.id = 'zapret2-css';
+					link.rel = 'stylesheet';
+					link.href = cssUrl + suffix;
+					link.addEventListener('load', resolve, { once: true });
+					link.addEventListener('error', resolve, { once: true });
+					document.head.appendChild(link);
+				}
+				else {
+					resolve();
+				}
+			});
 		}
+		return _zapret2StylesReady;
 	},
 	initControllers: function() {
 	},
