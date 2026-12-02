@@ -42,6 +42,13 @@ var _state = {
 	topStrategies: []
 };
 var _searchLog = logviewer.create({ path: LOG_FILE, id: 'rf_log' });
+var _finderReady = false;
+
+// LuCI renders every tabbed section, but only dispatches cbi-tab-active for the
+// visible tab. Poll the Finder log only while that tab is active.
+document.addEventListener('cbi-tab-active', function() {
+	setTimeout(syncFinderPolling, 0);
+}, true);
 
 var UCI_SECTION = 'finder';
 
@@ -623,9 +630,26 @@ function renderTopTable(strategies) {
 	}
 }
 
-function startPolling() {
-	if (_state.pollFn)
+function stopPolling() {
+	if (_state.pollFn) {
 		poll.remove(_state.pollFn);
+		_state.pollFn = null;
+	}
+}
+
+function syncFinderPolling() {
+	var pane = document.querySelector('div[data-tab="_finder_tab"]');
+	if (!pane || pane.getAttribute('data-tab-active') !== 'true') {
+		stopPolling();
+		return;
+	}
+	if (_finderReady && !_state.pollFn)
+		startPolling();
+}
+
+function startPolling() {
+	if (!_finderReady || _state.pollFn)
+		return;
 
 	bindButtonEvents();
 	updateModeVisibility();
@@ -699,6 +723,7 @@ function startPolling() {
 		});
 	};
 
+	_state.pollFn();
 	poll.add(_state.pollFn);
 }
 
@@ -1103,8 +1128,10 @@ return baseclass.extend({
 		o.rawhtml = true;
 		o.cfgvalue = function() { return ''; };
 		o.render = function() {
-			setTimeout(startPolling, 100);
-			return renderFinderUI();
+			var el = renderFinderUI();
+			_finderReady = true;
+			setTimeout(syncFinderPolling, 0);
+			return el;
 		};
 	}
 });

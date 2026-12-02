@@ -28,6 +28,12 @@ var _state = {
 	pollFn: null,
 	foundStrategies: []
 };
+var _blockcheckReady = false;
+
+// Poll Blockcheck2 only while its tab is active; other tabs render too.
+document.addEventListener('cbi-tab-active', function() {
+	setTimeout(syncBlockcheckPolling, 0);
+}, true);
 
 function shellEscape(str) {
 	if (!str) return '';
@@ -452,7 +458,27 @@ function bindButtonEvents() {
 	}
 }
 
+function stopPolling() {
+	if (_state.pollFn) {
+		poll.remove(_state.pollFn);
+		_state.pollFn = null;
+	}
+}
+
+function syncBlockcheckPolling() {
+	var pane = document.querySelector('div[data-tab="_blockcheck_tab"]');
+	if (!pane || pane.getAttribute('data-tab-active') !== 'true') {
+		stopPolling();
+		return;
+	}
+	if (_blockcheckReady && !_state.pollFn)
+		startPolling();
+}
+
 function startPolling() {
+	if (!_blockcheckReady || _state.pollFn)
+		return;
+
 	bindButtonEvents();
 
 	restoreRunState().catch(function() {});
@@ -805,8 +831,10 @@ return baseclass.extend({
 		o.rawhtml = true;
 		o.cfgvalue = function() { return ''; };
 		o.render = function() {
-			setTimeout(startPolling, 100);
-			return renderBlockcheckUI();
+			var el = renderBlockcheckUI();
+			_blockcheckReady = true;
+			setTimeout(syncBlockcheckPolling, 0);
+			return el;
 		};
 	}
 });

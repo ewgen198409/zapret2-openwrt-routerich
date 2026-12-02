@@ -7,6 +7,29 @@
 'require view.zapret2.logviewer as logviewer';
 
 var _pollFn = null;
+var _pollActive = false;
+var _debuglogReady = false;
+
+function syncDebuglogPolling() {
+	if (!_debuglogReady || !_pollFn)
+		return;
+
+	var pane = document.querySelector('div[data-tab="_debuglog_tab"]');
+	var active = !!(pane && pane.getAttribute('data-tab-active') === 'true');
+	if (active && !_pollActive) {
+		_pollActive = true;
+		poll.add(_pollFn, 2);
+		_pollFn();
+	}
+	else if (!active && _pollActive) {
+		_pollActive = false;
+		poll.remove(_pollFn);
+	}
+}
+
+document.addEventListener('cbi-tab-active', function() {
+	setTimeout(syncDebuglogPolling, 0);
+}, true);
 
 function escapeCssSelector(str) {
 	return str.replace(/["\\]/g, '\\$&');
@@ -232,8 +255,8 @@ function renderDebuglogUI() {
 		_pollFn = function() {
 			return activeLog.viewer.refresh();
 		};
-		_pollFn();
-		poll.add(_pollFn, 2);
+		_debuglogReady = true;
+		setTimeout(syncDebuglogPolling, 0);
 	});
 
 	return container;
