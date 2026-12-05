@@ -8,7 +8,7 @@ var BLOBS_DIR = '/opt/zapret2/files/fake';
 var LUA_DIR = '/opt/zapret2/lua';
 var LUA_BASE_SCRIPTS = ['zapret-lib.lua', 'zapret-antidpi.lua', 'zapret-auto.lua'];
 var ZAPRET2_LUCI_APP_VERSION = 'ZAPRET2_VERSION';
-var ZAPRET2_ASSET_REV = 'nofouc2';
+var ZAPRET2_ASSET_REV = 'nofouc4';
 var _zapret2StylesReady = null;
 var callInitAction = rpc.declare({
 	object: 'luci',
@@ -40,7 +40,7 @@ function fileNameToListSection(filename) {
 function fileNameToBlobSection(filename) {
 	var name = filename.replace(/\.bin$/, '');
 	name = name.replace(/[^a-zA-Z0-9]/g, '_');
-	return 'blob_' + name;
+	return name;
 }
 function fileNameToLuaSection(filename) {
 	var name = filename.replace(/\.lua$/, '');

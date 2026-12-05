@@ -50,231 +50,231 @@ config list 'list_hosts_user_exclude'
 config list 'list_hosts_youtube'
 	option path '/opt/zapret2/ipset/zapret_hosts_youtube.txt'
 
-config blob 'blob_dht_find_node'
+config blob 'dht_find_node'
 	option path '/opt/zapret2/files/fake/dht_find_node.bin'
 	option enabled '0'
 
-config blob 'blob_dht_get_peers'
+config blob 'dht_get_peers'
 	option path '/opt/zapret2/files/fake/dht_get_peers.bin'
 	option enabled '0'
 
-config blob 'blob_discord_ip_discovery_with_port'
+config blob 'discord_ip_discovery_with_port'
 	option path '/opt/zapret2/files/fake/discord-ip-discovery-with-port.bin'
 	option enabled '0'
 
-config blob 'blob_discord_ip_discovery_without_port'
+config blob 'discord_ip_discovery_without_port'
 	option path '/opt/zapret2/files/fake/discord-ip-discovery-without-port.bin'
 	option enabled '0'
 
-config blob 'blob_dtls_clienthello_w3_org'
+config blob 'dtls_clienthello_w3_org'
 	option path '/opt/zapret2/files/fake/dtls_clienthello_w3_org.bin'
 	option enabled '0'
 
-config blob 'blob_http_iana_org'
+config blob 'http_iana_org'
 	option path '/opt/zapret2/files/fake/http_iana_org.bin'
 	option enabled '0'
 
-config blob 'blob_isakmp_initiator_request'
+config blob 'isakmp_initiator_request'
 	option path '/opt/zapret2/files/fake/isakmp_initiator_request.bin'
 	option enabled '0'
 
-config blob 'blob_quic_3'
+config blob 'quic_3'
 	option path '/opt/zapret2/files/fake/quic_3.bin'
 	option enabled '0'
 
-config blob 'blob_quic_4'
+config blob 'quic_4'
 	option path '/opt/zapret2/files/fake/quic_4.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_facebook_com'
+config blob 'quic_initial_facebook_com'
 	option path '/opt/zapret2/files/fake/quic_initial_facebook_com.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_facebook_com_quiche'
+config blob 'quic_initial_facebook_com_quiche'
 	option path '/opt/zapret2/files/fake/quic_initial_facebook_com_quiche.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rr1___sn_xguxaxjvh_n8me_googlevideo_com_kyber_1'
+config blob 'quic_initial_rr1___sn_xguxaxjvh_n8me_googlevideo_com_kyber_1'
 	option path '/opt/zapret2/files/fake/quic_initial_rr1---sn-xguxaxjvh-n8me_googlevideo_com_kyber_1.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rr1___sn_xguxaxjvh_n8me_googlevideo_com_kyber_2'
+config blob 'quic_initial_rr1___sn_xguxaxjvh_n8me_googlevideo_com_kyber_2'
 	option path '/opt/zapret2/files/fake/quic_initial_rr1---sn-xguxaxjvh-n8me_googlevideo_com_kyber_2.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rr2___sn_gvnuxaxjvh_o8ge_googlevideo_com'
+config blob 'quic_initial_rr2___sn_gvnuxaxjvh_o8ge_googlevideo_com'
 	option path '/opt/zapret2/files/fake/quic_initial_rr2---sn-gvnuxaxjvh-o8ge_googlevideo_com.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rutracker_org'
+config blob 'quic_initial_rutracker_org'
 	option path '/opt/zapret2/files/fake/quic_initial_rutracker_org.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rutracker_org_kyber_1'
+config blob 'quic_initial_rutracker_org_kyber_1'
 	option path '/opt/zapret2/files/fake/quic_initial_rutracker_org_kyber_1.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_rutracker_org_kyber_2'
+config blob 'quic_initial_rutracker_org_kyber_2'
 	option path '/opt/zapret2/files/fake/quic_initial_rutracker_org_kyber_2.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_vk_com'
+config blob 'quic_initial_vk_com'
 	option path '/opt/zapret2/files/fake/quic_initial_vk_com.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_www_google_com'
+config blob 'quic_initial_www_google_com'
 	option path '/opt/zapret2/files/fake/quic_initial_www_google_com.bin'
 	option enabled '0'
 
-config blob 'blob_quic_short_header'
+config blob 'quic_short_header'
 	option path '/opt/zapret2/files/fake/quic_short_header.bin'
 	option enabled '0'
 
-config blob 'blob_rdp'
+config blob 'rdp'
 	option path '/opt/zapret2/files/fake/rdp.bin'
 	option enabled '0'
 
-config blob 'blob_sip'
+config blob 'sip'
 	option path '/opt/zapret2/files/fake/sip.bin'
 	option enabled '0'
 
-config blob 'blob_stun'
+config blob 'stun'
 	option path '/opt/zapret2/files/fake/stun.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_escapefromtarkov_com'
+config blob 'tls_clienthello_escapefromtarkov_com'
 	option path '/opt/zapret2/files/fake/tls_clienthello_escapefromtarkov_com.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_gosuslugi_ru'
+config blob 'tls_clienthello_gosuslugi_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_gosuslugi_ru.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_iana_org'
+config blob 'tls_clienthello_iana_org'
 	option path '/opt/zapret2/files/fake/tls_clienthello_iana_org.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_iana_org_bigsize'
+config blob 'tls_clienthello_iana_org_bigsize'
 	option path '/opt/zapret2/files/fake/tls_clienthello_iana_org_bigsize.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_rutracker_org_kyber'
+config blob 'tls_clienthello_rutracker_org_kyber'
 	option path '/opt/zapret2/files/fake/tls_clienthello_rutracker_org_kyber.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_sberbank_ru'
+config blob 'tls_clienthello_sberbank_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_sberbank_ru.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_t2_ru'
+config blob 'tls_clienthello_t2_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_t2_ru.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_vk_com'
+config blob 'tls_clienthello_vk_com'
 	option path '/opt/zapret2/files/fake/tls_clienthello_vk_com.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_vk_com_kyber'
+config blob 'tls_clienthello_vk_com_kyber'
 	option path '/opt/zapret2/files/fake/tls_clienthello_vk_com_kyber.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_www_4pda_to'
+config blob 'tls_clienthello_www_4pda_to'
 	option path '/opt/zapret2/files/fake/tls_clienthello_www_4pda_to.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_www_google_com'
+config blob 'tls_clienthello_www_google_com'
 	option path '/opt/zapret2/files/fake/tls_clienthello_www_google_com.bin'
 	option enabled '1'
 
-config blob 'blob_tls_clienthello_www_max_ru'
+config blob 'tls_clienthello_www_max_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_www_max_ru.bin'
 	option enabled '0'
 
-config blob 'blob_wireguard_initiation'
+config blob 'wireguard_initiation'
 	option path '/opt/zapret2/files/fake/wireguard_initiation.bin'
 	option enabled '0'
 
-config blob 'blob_wireguard_response'
+config blob 'wireguard_response'
 	option path '/opt/zapret2/files/fake/wireguard_response.bin'
 	option enabled '0'
 
-config blob 'blob_zero_256'
+config blob 'zero_256'
 	option path '/opt/zapret2/files/fake/zero_256.bin'
 	option enabled '0'
 
-config blob 'blob_zero_512'
+config blob 'zero_512'
 	option path '/opt/zapret2/files/fake/zero_512.bin'
 	option enabled '0'
 
-config blob 'blob_zero_1024'
+config blob 'zero_1024'
 	option path '/opt/zapret2/files/fake/zero_1024.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_www_onetrust_com'
+config blob 'tls_clienthello_www_onetrust_com'
 	option path '/opt/zapret2/files/fake/tls_clienthello_www_onetrust_com.bin'
 	option enabled '1'
 
-config blob 'blob_ACTIVE_GAME_UDP'
+config blob 'ACTIVE_GAME_UDP'
 	option path '/opt/zapret2/files/fake/ACTIVE_GAME_UDP.bin'
 	option enabled '0'
 
-config blob 'blob_bgp_open'
+config blob 'bgp_open'
 	option path '/opt/zapret2/files/fake/bgp_open.bin'
 	option enabled '0'
 
-config blob 'blob_bitcoin'
+config blob 'bitcoin'
 	option path '/opt/zapret2/files/fake/bitcoin.bin'
 	option enabled '0'
 
-config blob 'blob_dns'
+config blob 'dns'
 	option path '/opt/zapret2/files/fake/dns.bin'
 	option enabled '0'
 
-config blob 'blob_dtls_serverhello'
+config blob 'dtls_serverhello'
 	option path '/opt/zapret2/files/fake/dtls_serverhello.bin'
 	option enabled '0'
 
-config blob 'blob_ntp4'
+config blob 'ntp4'
 	option path '/opt/zapret2/files/fake/ntp4.bin'
 	option enabled '0'
 
-config blob 'blob_quic2_example_com'
+config blob 'quic2_example_com'
 	option path '/opt/zapret2/files/fake/quic2_example_com.bin'
 	option enabled '0'
 
-config blob 'blob_quic_initial_dbankcloud_ru'
+config blob 'quic_initial_dbankcloud_ru'
 	option path '/opt/zapret2/files/fake/quic_initial_dbankcloud_ru.bin'
 	option enabled '0'
 
-config blob 'blob_rtsp_options'
+config blob 'rtsp_options'
 	option path '/opt/zapret2/files/fake/rtsp_options.bin'
 	option enabled '0'
 
-config blob 'blob_sip_register'
+config blob 'sip_register'
 	option path '/opt/zapret2/files/fake/sip_register.bin'
 	option enabled '0'
 
-config blob 'blob_smtp_ehlo'
+config blob 'smtp_ehlo'
 	option path '/opt/zapret2/files/fake/smtp_ehlo.bin'
 	option enabled '0'
 
-config blob 'blob_snmp_get_next_request'
+config blob 'snmp_get_next_request'
 	option path '/opt/zapret2/files/fake/snmp_get_next_request.bin'
 	option enabled '0'
 
-config blob 'blob_tls_alert'
+config blob 'tls_alert'
 	option path '/opt/zapret2/files/fake/tls_alert.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_google_com_tlsrec'
+config blob 'tls_clienthello_google_com_tlsrec'
 	option path '/opt/zapret2/files/fake/tls_clienthello_google_com_tlsrec.bin'
 	option enabled '0'
 
-config blob 'blob_tls_clienthello_max_ru'
+config blob 'tls_clienthello_max_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_max_ru.bin'
 	option enabled '0'
 
-config blob 'blob_tls_serverhello_google_com_tls13'
+config blob 'tls_serverhello_google_com_tls13'
 	option path '/opt/zapret2/files/fake/tls_serverhello_google_com_tls13.bin'
 	option enabled '0'
 
@@ -306,23 +306,23 @@ config strategy 'Domain_TLS'
 --in-range=-s5556
 --lua-desync=circular:fails=2:maxtime=60
 --in-range=x
---lua-desync=fake:blob=blob_tls_clienthello_www_onetrust_com:tcp_ts=-600000:repeats=8:strategy=1
---lua-desync=multisplit:pos=1:seqovl=654:seqovl_pattern=blob_tls_clienthello_www_onetrust_com:strategy=1
---lua-desync=fake:blob=blob_tls_clienthello_t2_ru:tls_mod=rnd,dupsid,sni=m.ok.ru:badsum:tcp_seq=-10000:strategy=2
+--lua-desync=fake:blob=tls_clienthello_www_onetrust_com:tcp_ts=-600000:repeats=8:strategy=1
+--lua-desync=multisplit:pos=1:seqovl=654:seqovl_pattern=tls_clienthello_www_onetrust_com:strategy=1
+--lua-desync=fake:blob=tls_clienthello_t2_ru:tls_mod=rnd,dupsid,sni=m.ok.ru:badsum:tcp_seq=-10000:strategy=2
 --lua-desync=fake:blob=0x0F0F0F0F:tls_mod=none:badsum:tcp_seq=-10000:strategy=2
---lua-desync=fakeddisorder:pos=10,midsld:pattern=blob_tls_clienthello_vk_com:seqovl=336:seqovl_pattern=blob_tls_clienthello_gosuslugi_ru:badsum:tcp_seq=-10000:strategy=2
+--lua-desync=fakeddisorder:pos=10,midsld:pattern=tls_clienthello_vk_com:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:badsum:tcp_seq=-10000:strategy=2
 --lua-desync=fake:blob=fake_default_tls:tcp_seq=10000000:tcp_ack=-66000:repeats=2:tls_mod=rnd,dupsid,sni=fonts.google.com:strategy=3
---lua-desync=multidisorder:pos=1:seqovl=681:seqovl_pattern=blob_tls_clienthello_www_google_com:strategy=3
---lua-desync=fake:blob=blob_tls_clienthello_www_google_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=fonts.google.com:strategy=4
+--lua-desync=multidisorder:pos=1:seqovl=681:seqovl_pattern=tls_clienthello_www_google_com:strategy=3
+--lua-desync=fake:blob=tls_clienthello_www_google_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=fonts.google.com:strategy=4
 --lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=4
---lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=blob_tls_clienthello_gosuslugi_ru:pattern=blob_tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=4
---lua-desync=fake:blob=blob_tls_clienthello_t2_ru:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=m.ok.ru:strategy=5
+--lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=4
+--lua-desync=fake:blob=tls_clienthello_t2_ru:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=m.ok.ru:strategy=5
 --lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=5
---lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=blob_tls_clienthello_gosuslugi_ru:pattern=blob_tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=5
---lua-desync=multisplit:pos=1:seqovl=582:seqovl_pattern=blob_tls_clienthello_www_4pda_to:strategy=6
---lua-desync=fake:blob=blob_tls_clienthello_www_onetrust_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid:strategy=7
+--lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=5
+--lua-desync=multisplit:pos=1:seqovl=582:seqovl_pattern=tls_clienthello_www_4pda_to:strategy=6
+--lua-desync=fake:blob=tls_clienthello_www_onetrust_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid:strategy=7
 --lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=7
---lua-desync=fakeddisorder:pos=10,midsld:pattern=blob_tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=7
+--lua-desync=fakeddisorder:pos=10,midsld:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=7
 --lua-desync=hostfakesplit:midhost=host-2:host=rzd.ru:tcp_seq=0:tcp_ack=-66000:badsum:strategy=8:final'
 
 config strategy 'Domain_Quic'

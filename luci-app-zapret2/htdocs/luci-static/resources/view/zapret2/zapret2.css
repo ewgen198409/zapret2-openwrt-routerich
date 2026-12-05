@@ -214,3 +214,16 @@ fieldset.bc2-group {
 #cbi-zapret2-strategy.proton-grid-squeeze .cbi-section-actions > div > .cbi-button {
     margin: 0;
 }
+
+/* Long port lists must wrap even while Proton2025 measures the table with
+   inline white-space:nowrap / max-width:none. */
+#cbi-zapret2-strategy .cbi-section-table td[data-name="port"],
+#cbi-zapret2-strategy .cbi-section-table th[data-name="port"] {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 220px !important;
+    min-width: 120px;
+}
+
+/* Layout of #maincontent is left to the active LuCI theme. */

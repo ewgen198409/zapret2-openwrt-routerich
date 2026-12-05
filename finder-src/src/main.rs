@@ -71,6 +71,7 @@ struct Opts {
     quic: bool,
     curl_get: bool,
     blob_dir: String,
+    blobs: Vec<String>,
     no_default_blob: bool,
     no_fake: bool,
     no_multisplit: bool,
@@ -141,6 +142,7 @@ impl Default for Opts {
             quic: false,
             curl_get: false,
             blob_dir: String::new(),
+            blobs: Vec::new(),
             no_default_blob: false,
             no_fake: false,
             no_multisplit: false,
@@ -229,6 +231,7 @@ fn usage(prog: &str) {
     println!("  --tls12 / --no-tls12    Enable/disable TLS 1.2 (default on)");
     println!("  --tls13, --quic         Enable TLS 1.3 / HTTP3");
     println!("  --blob-dir PATH         Custom fake blob directory");
+    println!("  --blob NAME             Limit blob search to NAME (repeatable)");
     println!("  --no-default-blob       Do not test fake_default_tls");
     println!("  --no-fake --no-multisplit --no-oob --no-seqovl --no-syndata");
     println!("  --no-faked --no-hostfake --no-tcpseg --no-wssize");
@@ -336,6 +339,11 @@ fn main() {
             "--tls13" => o.tls13 = true,
             "--quic" => o.quic = true,
             "--curl-get" => o.curl_get = true,
+            "--blob" => {
+                if let Some(v) = next(&mut i) {
+                    o.blobs.push(v);
+                }
+            }
             "--blob-dir" => {
                 if let Some(v) = next(&mut i) {
                     o.blob_dir = v;
@@ -1326,6 +1334,22 @@ fn blob_search_dir(o: &Opts) -> String {
     }
 }
 
+fn normalize_blob_name(name: &str) -> String {
+    let mut v = name.trim().trim_end_matches(".bin");
+    if let Some(rest) = v.strip_prefix("blob_") {
+        v = rest;
+    }
+    v.to_string()
+}
+
+fn blob_allowed(o: &Opts, name: &str) -> bool {
+    if o.blobs.is_empty() {
+        return true;
+    }
+    let wanted = normalize_blob_name(name);
+    o.blobs.iter().any(|b| normalize_blob_name(b) == wanted)
+}
+
 fn all_blob_args(o: &Opts) -> Vec<(String, String)> {
     let dir = blob_search_dir(o);
     let mut out = Vec::new();
@@ -1339,10 +1363,11 @@ fn all_blob_args(o: &Opts) -> Vec<(String, String)> {
             if !fname.ends_with(".bin") {
                 continue;
             }
-            out.push((
-                fname.trim_end_matches(".bin").to_string(),
-                path.to_string_lossy().to_string(),
-            ));
+            let stem = fname.trim_end_matches(".bin").to_string();
+            if !blob_allowed(o, &stem) {
+                continue;
+            }
+            out.push((stem, path.to_string_lossy().to_string()));
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -1400,6 +1425,8 @@ fn build_strategies(o: &Opts) -> (Vec<String>, Vec<(String, String)>) {
     }
     tls_files.sort_by(|a, b| a.0.cmp(&b.0));
     quic_files.sort_by(|a, b| a.0.cmp(&b.0));
+    tls_files.retain(|(n, _)| blob_allowed(o, n));
+    quic_files.retain(|(n, _)| blob_allowed(o, n));
 
     let (ttls, positions, tls_limit, quic_limit): (Vec<u32>, Vec<&str>, usize, usize) =
         match o.scan.as_str() {

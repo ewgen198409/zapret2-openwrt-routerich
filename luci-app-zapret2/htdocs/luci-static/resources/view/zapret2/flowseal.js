@@ -85,7 +85,8 @@ function basename(value) {
 }
 
 function blobSectionName(file) {
-	return 'blob_' + file.replace(/\.bin$/i, '').replace(/[^A-Za-z0-9]/g, '_');
+	var name = file.replace(/\.bin$/i, '').replace(/^blob_/, '');
+	return name.replace(/[^A-Za-z0-9]/g, '_');
 }
 
 function isBuiltinBlob(alias) {
@@ -159,7 +160,8 @@ function processBatTokens(tokens, log) {
 		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
 			return;
 		var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
-			var file = BLOB_ALIASES[alias] || alias;
+			var bare = alias.replace(/^blob_/, '');
+			var file = BLOB_ALIASES[alias] || BLOB_ALIASES[bare] || bare;
 			if (isBuiltinBlob(file)) {
 				log('built-in blob: ' + file + ' (no download)');
 				if (file === 'cloned_tls' && /^--lua-desync=tls_client_hello_clone\b/.test(t))
@@ -170,6 +172,8 @@ function processBatTokens(tokens, log) {
 			opt.blobs[file] = true;
 			return 'blob=' + blobSectionName(file);
 		});
+		// Normalize remaining references such as seqovl_pattern=blob_<name>.
+		replaced = replaced.replace(/\bblob_([A-Za-z0-9_]+)\b/g, '$1');
 		opt.script.push(replaced);
 	});
 	return opt;

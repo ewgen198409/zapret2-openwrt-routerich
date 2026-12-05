@@ -140,10 +140,15 @@ function shellQuote(str) {
 	return "'" + String(str).replace(/'/g, "'\\''") + "'";
 }
 
+function normalizeFinderBlobName(name) {
+	return String(name || '').trim().replace(/\.bin$/i, '').replace(/^blob_/, '');
+}
+
 function getFinderBlobName(blob) {
 	if (blob.finderValue) return blob.finderValue;
 	var path = blob.path || '';
-	return path.substring(path.lastIndexOf('/') + 1) || blob['.name'] || '';
+	return normalizeFinderBlobName(path.substring(path.lastIndexOf('/') + 1)) ||
+		normalizeFinderBlobName(blob['.name']) || '';
 }
 
 function isFinderInlineBlobValue(value) {
@@ -817,7 +822,7 @@ function renderFinderUI() {
 	function blobSelector() {
 		var selected = getSelectedFinderBlobs();
 		var selectedMap = {};
-		selected.forEach(function(name) { selectedMap[name] = true; });
+		selected.forEach(function(name) { selectedMap[normalizeFinderBlobName(name)] = true; });
 		var customValues = selected.filter(function(name) {
 			return isFinderInlineBlobValue(name) && FINDER_DEFAULT_BLOBS.indexOf(name) < 0;
 		});
