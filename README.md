@@ -31,12 +31,12 @@
 - `helpers/generic/zapret2` — свой POSIX-shell менеджер вместо проприетарного
   `/usr/bin/zapret2` (`scripts list|apply`, `genconfig`, `reset`, `status`, `dump`,
   `patch-apply/revert`). Работает на любой архитектуре;
-- `helpers/aarch64/zapret2-finder.bin` — finder из пакета Routerich: понимает все
-  флаги нашего LuCI, включая `--tcp16` и `--preset`;
 - `finder-src/` — патченый Rust-исходник finder-а (база: `alex0310/zapret2-openwrt`, MIT):
   добавлены `--preset`, `--tcp16`, `--strategy-jobs` (параллельные воркеры),
-  исправлен путь файла результатов; `scripts/build-finder.sh` собирает бинарники;
-- `helpers/x86_64/`, `helpers/mipsel_24kc/` — собранные из этого исходника finder-ы;
+  поддержка `--blob` и имена блобов без префикса; `scripts/build-finder.sh`
+  собирает бинарники;
+- `helpers/aarch64/`, `helpers/x86_64/`, `helpers/mipsel_24kc/` — finder-ы,
+  собранные из этого исходника;
   `helpers/generic/zapret2-finder` — обёртка: progress-лог каждые 15 с и `--device-check`;
 - `helpers/generic/zapret2-payloadgen` — заглушка: генератор блобов не имеет
   открытого исходника и не используется ни на одной архитектуре, поэтому LuCI
@@ -113,8 +113,8 @@ apk add --allow-untrusted zapret2_<arch>.apk luci-app-zapret2.apk
 
 - Вкладка «Генератор полезной нагрузки» скрыта на всех архитектурах.
 - Все режимы «Поиска стратегий» (`builtin`, 5 пресетов, `tcp16`, свои домены,
-  тест стратегии) работают на всех трёх архитектурах. На `aarch64` используется
-  бинарник Routerich, на `x86_64`/`mipsel` — собранный из `finder-src/`.
+  тест стратегии) работают на всех трёх архитектурах. На всех трёх используется
+  бинарник, собранный из `finder-src/`.
 
 ## Пересборка finder-а
 
@@ -124,6 +124,10 @@ bash scripts/build-finder.sh
 
 # mipsel_24kc (дополнительно нужен SDK OpenWrt 24.10.5 ramips/mt76x8)
 SDK=/path/to/openwrt-sdk/staging_dir/toolchain-mipsel_24kc_gcc-13.3.0_musl \
+  bash scripts/build-finder.sh
+
+# aarch64_cortex-a53 (SDK OpenWrt 24.10.5 armsr/armv8)
+AARCH64_SDK=/path/to/openwrt-sdk/staging_dir/toolchain-aarch64_generic_gcc-13.3.0_musl \
   bash scripts/build-finder.sh
 ```
 

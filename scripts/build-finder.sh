@@ -2,12 +2,14 @@
 # Rebuild the strategy finder binaries from finder-src/.
 #
 # x86_64: nightly Rust with rust-src (build-std).
-# mipsel_24kc: additionally needs an OpenWrt 24.10 SDK staging_dir toolchain.
+# mipsel_24kc / aarch64: additionally need the matching OpenWrt 24.10 SDK
+# staging_dir toolchain.
 #
 # Usage:
-#   SDK=/path/to/openwrt-sdk/staging_dir/toolchain-mipsel_24kc_gcc-13.3.0_musl \
+#   SDK=/path/to/sdk/staging_dir/toolchain-mipsel_24kc_gcc-13.3.0_musl \
+#   AARCH64_SDK=/path/to/sdk/staging_dir/toolchain-aarch64_generic_gcc-13.3.0_musl \
 #       bash scripts/build-finder.sh
-# Without SDK only the x86_64 binary is rebuilt.
+# Without SDK variables only the x86_64 binary is rebuilt.
 set -eo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,11 +27,25 @@ if [ -n "${SDK:-}" ]; then
 		echo "SDK does not contain mipsel-openwrt-linux-musl-gcc" >&2
 		exit 1
 	}
+	STAGING_DIR="$(dirname "$SDK")" \
 	CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER="$SDK/bin/mipsel-openwrt-linux-musl-gcc" \
 		cargo "+$TOOLCHAIN" build --release --target mipsel-unknown-linux-musl \
 		-Z build-std=std,panic_abort
 	install -m755 target/mipsel-unknown-linux-musl/release/zapret2-finder \
 		"$ROOT/helpers/mipsel_24kc/zapret2-finder.bin"
+fi
+
+if [ -n "${AARCH64_SDK:-}" ]; then
+	[ -x "$AARCH64_SDK/bin/aarch64-openwrt-linux-musl-gcc" ] || {
+		echo "AARCH64_SDK does not contain aarch64-openwrt-linux-musl-gcc" >&2
+		exit 1
+	}
+	STAGING_DIR="$(dirname "$AARCH64_SDK")" \
+	CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$AARCH64_SDK/bin/aarch64-openwrt-linux-musl-gcc" \
+		cargo "+$TOOLCHAIN" build --release --target aarch64-unknown-linux-musl \
+		-Z build-std=std,panic_abort
+	install -m755 target/aarch64-unknown-linux-musl/release/zapret2-finder \
+		"$ROOT/helpers/aarch64/zapret2-finder.bin"
 fi
 
 echo 'Finder binaries updated.'
