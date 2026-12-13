@@ -152,11 +152,6 @@ function processBatTokens(tokens, log) {
 		if (/^--lua-init=/.test(t) || /^--lua-desync=[^:]+:/.test(t) && /blobs\.lua/.test(t)) {
 			log('skipped Windows-only lua option: ' + t); return;
 		}
-		var desyncMatch = /^--lua-desync=([A-Za-z0-9_]+)/.exec(t);
-		if (desyncMatch && desyncMatch[1] === 'wssize_first_retry') {
-			log('skipped unsupported desync: ' + desyncMatch[1]);
-			return;
-		}
 		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
 			return;
 		var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {

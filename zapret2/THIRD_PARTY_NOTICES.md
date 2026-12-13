@@ -25,8 +25,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-`lua/fs-wssize-compensate.lua` and `lua/fs-quic-upgrade.lua` are derived from
+`lua/fs-wssize-compensate.lua`, `lua/fs-wssize-retry.lua` and
+`lua/fs-quic-upgrade.lua` are derived from
 https://github.com/Flowseal/zapret-discord-youtube/blob/main/lua/wssize-compensate.lua
+https://github.com/Flowseal/zapret-discord-youtube/blob/main/lua/wssize-retry.lua
 https://github.com/Flowseal/zapret-discord-youtube/blob/main/lua/quic-upgrade.lua
 
 MIT License

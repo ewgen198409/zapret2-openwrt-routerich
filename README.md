@@ -61,9 +61,9 @@
   скачиваются напрямую в `/opt/zapret2/files/fake/` с цепочкой зеркал
   (GitHub raw → jsDelivr → raw.githack);
 - `live_tls` заменяется на встроенный `cloned_tls` с `fallback=fake_default_tls`;
-- `wssize_compensate` и `quic_upgrade` поддерживаются через модули
-  `lua/fs-wssize-compensate.lua` и `lua/fs-quic-upgrade.lua`;
-  неподдерживаемый `wssize_first_retry` пропускается;
+- `wssize_compensate`, `wssize_first_retry` и `quic_upgrade` поддерживаются
+  через модули `lua/fs-wssize-compensate.lua`, `lua/fs-wssize-retry.lua`
+  и `lua/fs-quic-upgrade.lua`;
 - пользовательские списки `*-user.txt` приводятся к нашим UCI-секциям.
 
 Счётчик справа от заголовка таблицы показывает результат проверки стратегий
