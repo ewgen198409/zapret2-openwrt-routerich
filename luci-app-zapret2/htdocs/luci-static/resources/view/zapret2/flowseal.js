@@ -153,7 +153,7 @@ function processBatTokens(tokens, log) {
 			log('skipped Windows-only lua option: ' + t); return;
 		}
 		var desyncMatch = /^--lua-desync=([A-Za-z0-9_]+)/.exec(t);
-		if (desyncMatch && desyncMatch[1] === 'wssize_compensate') {
+		if (desyncMatch && desyncMatch[1] === 'wssize_first_retry') {
 			log('skipped unsupported desync: ' + desyncMatch[1]);
 			return;
 		}
