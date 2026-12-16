@@ -111,6 +111,35 @@ apk add --allow-untrusted zapret2_<arch>.apk luci-app-zapret2.apk
 Настройка: **LuCI → Службы → Zapret2**. Сервис включается при установке через
 `uci-defaults`.
 
+## Полное удаление
+
+Универсальный скрипт работает прямо на роутере, сам определяет `opkg`/`apk`,
+спрашивает подтверждение и предлагает сохранить конфигурацию перед удалением.
+Не трогает обычный Zapret (не Zapret2), если он установлен отдельно.
+
+```sh
+wget -O /tmp/zapret2-uninstall.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/uninstall.sh && sh /tmp/zapret2-uninstall.sh
+```
+
+То же через `curl`:
+
+```sh
+curl -fsSL -o /tmp/zapret2-uninstall.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/uninstall.sh && sh /tmp/zapret2-uninstall.sh
+```
+
+Для неинтерактивного запуска (`--yes` подтверждает удаление; бэкап при этом
+создаётся по умолчанию, а `--no-backup` его отключает):
+
+```sh
+sh /tmp/zapret2-uninstall.sh --yes
+sh /tmp/zapret2-uninstall.sh --yes --no-backup
+```
+
+Скрипт удаляет пакеты `zapret2` и `luci-app-zapret2`, останавливает сервис,
+чистит `/etc/config/zapret2*`, `/opt/zapret2`, init-ссылки и кэш LuCI, затем
+перезапускает firewall и проверяет результат. Если перед удалением был выбран
+бэкап, скрипт печатает путь к архиву в `/tmp/zapret2-backup-*.tar.gz`.
+
 ## Ограничения
 
 - Вкладка «Генератор полезной нагрузки» скрыта на всех архитектурах.
