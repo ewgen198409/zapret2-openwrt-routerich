@@ -27,3 +27,4 @@
 /opt/zapret2/ipset/zapret_hosts_user_exclude.txt.default
 /opt/zapret2/ipset/zapret_hosts_youtube.txt
 /opt/zapret2/ipset/zapret_hosts_youtube.txt.default
+/opt/zapret2/ipset/zapret_ipset_zapret_user_ip.txt

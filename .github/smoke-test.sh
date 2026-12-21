@@ -34,6 +34,12 @@ for arch in $ARCHES; do
 		opt/zapret2/lua/zapret-lib.lua \
 		opt/zapret2/ipset/zapret_hosts_auto.txt \
 		opt/zapret2/ipset/zapret_hosts_user.txt \
+		opt/zapret2/ipset/zapret_ipset_zapret_user_ip.txt \
+		opt/zapret2/files/fake/stun2.bin \
+		opt/zapret2/files/fake/tls_clienthello_sochi_park.bin \
+		opt/zapret2/files/fake/tls_clienthello_www_sferum_ru.bin \
+		opt/zapret2/files/fake/quic_initial_www_google_com_2.bin \
+		opt/zapret2/files/fake/quic_initial_www_google_com_3.bin \
 		opt/zapret2/blockcheck2.sh \
 		opt/zapret2/domain-test.sh \
 		usr/bin/zapret2; do
@@ -41,6 +47,13 @@ for arch in $ARCHES; do
 	done
 
 	[ -z "$(find "$work/opt/zapret2/lua" -name '*.lua.gz' -print -quit)" ] || fail "$arch: stale compressed lua scripts"
+
+	for s in All Yv35 DNS_TCP DNS_UDP DOH UDP YVideo; do
+		grep -q "^config strategy '$s'" "$work/etc/config/zapret2" || fail "$arch: missing default strategy $s"
+	done
+	grep -q "^config list 'list_ipset_zapret_user_ip'" "$work/etc/config/zapret2" || fail "$arch: missing ipset list section"
+	grep -q "config blob 'stun2'" "$work/etc/config/zapret2" || fail "$arch: missing stun2 blob section"
+	grep -q "^/opt/zapret2/ipset/zapret_ipset_zapret_user_ip.txt$" "$work/conffiles" || fail "$arch: ipset list not preserved as conffile"
 
 	head -1 "$work/opt/zapret2/zapret2-finder" | grep -q '/bin/sh' || fail "$arch: finder wrapper missing"
 	file "$work/opt/zapret2/finder-lib/zapret2-finder" | grep -q 'ELF' || fail "$arch: finder helper binary missing"

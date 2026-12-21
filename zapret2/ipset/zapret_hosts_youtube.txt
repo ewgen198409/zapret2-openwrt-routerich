@@ -1,5 +1,5 @@
 doubleclick.net
-googlevideo.com
+
 android.clients.google.com
 beacons.gvt2.com
 cdn.youtube.com
@@ -18,7 +18,7 @@ jnn-pa.googleapis.com
 kids.youtube.com
 lh3.googleusercontent.com
 m.youtube.com
-manifest.googlevideo.com
+
 music.youtube.com
 nhacmp3youtube.com
 play-fe.googleapis.com

@@ -1,3 +1,4 @@
+
 config zapret2 'main'
 	option enabled '1'
 	option debug '0'
@@ -7,20 +8,14 @@ config zapret2 'main'
 	option filter_ttl_expired_icmp '1'
 	option flowoffload 'donttouch'
 	option mode_filter 'none'
-	option openwrt_lan ''
-	option openwrt_wan4 ''
-	option openwrt_wan6 ''
 	option desync_mark '0x40000000'
 	option desync_mark_postnat '0x20000000'
-	option filter_mark ''
 	option qnum '300'
 	option ws_user 'daemon'
-	option nfqws_ports_tcp '80,443'
-	option nfqws_ports_udp '443'
-	option nfqws_ports_tcp_keepalive ''
-	option nfqws_ports_udp_keepalive ''
+	option nfqws_ports_tcp '443,8443,853'
+	option nfqws_ports_udp '443,53,500,854,1701,2408,4500,7103'
 	option nfqws_tcp_pkt_out '25'
-	option nfqws_tcp_pkt_in '5'
+	option nfqws_tcp_pkt_in '10'
 	option nfqws_udp_pkt_out '5'
 	option nfqws_udp_pkt_in '3'
 	option lua_gc '600'
@@ -37,6 +32,8 @@ config zapret2 'main'
 	option autohostlist_retrans_reset '1'
 	option autohostlist_udp_in '1'
 	option autohostlist_udp_out '4'
+	option openwrt_lan 'lan'
+	option openwrt_wan4 'TelegramAWG wan'
 
 config list 'list_hosts_auto'
 	option path '/opt/zapret2/ipset/zapret_hosts_auto.txt'
@@ -49,6 +46,9 @@ config list 'list_hosts_user_exclude'
 
 config list 'list_hosts_youtube'
 	option path '/opt/zapret2/ipset/zapret_hosts_youtube.txt'
+
+config list 'list_ipset_zapret_user_ip'
+	option path '/opt/zapret2/ipset/zapret_ipset_zapret_user_ip.txt'
 
 config blob 'dht_find_node'
 	option path '/opt/zapret2/files/fake/dht_find_node.bin'
@@ -124,7 +124,7 @@ config blob 'quic_initial_vk_com'
 
 config blob 'quic_initial_www_google_com'
 	option path '/opt/zapret2/files/fake/quic_initial_www_google_com.bin'
-	option enabled '0'
+	option enabled '1'
 
 config blob 'quic_short_header'
 	option path '/opt/zapret2/files/fake/quic_short_header.bin'
@@ -216,7 +216,7 @@ config blob 'tls_clienthello_www_onetrust_com'
 
 config blob 'ACTIVE_GAME_UDP'
 	option path '/opt/zapret2/files/fake/ACTIVE_GAME_UDP.bin'
-	option enabled '0'
+	option enabled '1'
 
 config blob 'bgp_open'
 	option path '/opt/zapret2/files/fake/bgp_open.bin'
@@ -272,11 +272,31 @@ config blob 'tls_clienthello_google_com_tlsrec'
 
 config blob 'tls_clienthello_max_ru'
 	option path '/opt/zapret2/files/fake/tls_clienthello_max_ru.bin'
-	option enabled '0'
+	option enabled '1'
 
 config blob 'tls_serverhello_google_com_tls13'
 	option path '/opt/zapret2/files/fake/tls_serverhello_google_com_tls13.bin'
 	option enabled '0'
+
+config blob 'tls_clienthello_www_sferum_ru'
+	option path '/opt/zapret2/files/fake/tls_clienthello_www_sferum_ru.bin'
+	option enabled '1'
+
+config blob 'stun2'
+	option path '/opt/zapret2/files/fake/stun2.bin'
+	option enabled '1'
+
+config blob 'quic_initial_www_google_com_2'
+	option path '/opt/zapret2/files/fake/quic_initial_www_google_com_2.bin'
+	option enabled '1'
+
+config blob 'quic_initial_www_google_com_3'
+	option path '/opt/zapret2/files/fake/quic_initial_www_google_com_3.bin'
+	option enabled '1'
+
+config blob 'tls_clienthello_sochi_park'
+	option path '/opt/zapret2/files/fake/tls_clienthello_sochi_park.bin'
+	option enabled '1'
 
 config luascript 'lua_zapret_obfs'
 	option path '/opt/zapret2/lua/zapret-obfs.lua'
@@ -306,42 +326,175 @@ config luascript 'fs_wssize_retry'
 	option path '/opt/zapret2/lua/fs-wssize-retry.lua'
 	option enabled '1'
 
-config strategy 'Domain_TLS'
-	option enabled '1'
+config strategy 'YVideo'
 	option port '443'
+	option script '--hostlist-domains=googlevideo.com
+--out-range=-s34228
+--payload=tls_client_hello
+--lua-desync=multidisorder:pos=midsld'
+	option enabled '0'
 	list protocol 'tcp'
 	list filter_l3 'ipv4'
-	list filter_l7 'tls'
-	list hostlist_exclude 'list_hosts_user_exclude'
+
+config strategy 'Yv35'
+	option port '443'
 	option script '--out-range=-s34228
 --payload=tls_client_hello
---in-range=-s5556
---lua-desync=circular:fails=2:maxtime=60
---in-range=x
---lua-desync=fake:blob=tls_clienthello_www_onetrust_com:tcp_ts=-600000:repeats=8:strategy=1
---lua-desync=multisplit:pos=1:seqovl=654:seqovl_pattern=tls_clienthello_www_onetrust_com:strategy=1
---lua-desync=fake:blob=tls_clienthello_t2_ru:tls_mod=rnd,dupsid,sni=m.ok.ru:badsum:tcp_seq=-10000:strategy=2
---lua-desync=fake:blob=0x0F0F0F0F:tls_mod=none:badsum:tcp_seq=-10000:strategy=2
---lua-desync=fakeddisorder:pos=10,midsld:pattern=tls_clienthello_vk_com:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:badsum:tcp_seq=-10000:strategy=2
---lua-desync=fake:blob=fake_default_tls:tcp_seq=10000000:tcp_ack=-66000:repeats=2:tls_mod=rnd,dupsid,sni=fonts.google.com:strategy=3
---lua-desync=multidisorder:pos=1:seqovl=681:seqovl_pattern=tls_clienthello_www_google_com:strategy=3
---lua-desync=fake:blob=tls_clienthello_www_google_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=fonts.google.com:strategy=4
---lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=4
---lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=4
---lua-desync=fake:blob=tls_clienthello_t2_ru:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid,sni=m.ok.ru:strategy=5
---lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=5
---lua-desync=fakeddisorder:pos=10,midsld:seqovl=336:seqovl_pattern=tls_clienthello_gosuslugi_ru:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=5
---lua-desync=multisplit:pos=1:seqovl=582:seqovl_pattern=tls_clienthello_www_4pda_to:strategy=6
---lua-desync=fake:blob=tls_clienthello_www_onetrust_com:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=rnd,dupsid:strategy=7
---lua-desync=fake:blob=0x0F0F0F0F:tcp_seq=0:tcp_ack=-66000:badsum:tls_mod=none:strategy=7
---lua-desync=fakeddisorder:pos=10,midsld:pattern=tls_clienthello_vk_com:tcp_seq=0:tcp_ack=-66000:badsum:strategy=7
---lua-desync=hostfakesplit:midhost=host-2:host=rzd.ru:tcp_seq=0:tcp_ack=-66000:badsum:strategy=8:final'
-
-config strategy 'Domain_Quic'
+--lua-desync=fake:blob=fake_default_tls:badsum:repeats=6 --lua-desync=multidisorder:pos=midsld'
 	option enabled '1'
-	option port '443'
-	list protocol 'udp'
-	list filter_l7 'quic'
+	list filter_l3 'ipv4'
+	list filter_l7 'tls'
+	list hostlist 'list_hosts_youtube'
+	list protocol 'tcp'
+
+config strategy 'DOH'
+	option port '443,8443'
+	option script '--hostlist-domains=cloudflare-dns.com,dns.google,dns.comss.one,dns.quad9.net,one.one.one.one,dns.nextdns.io,child.joindns4.eu,dns9.quad9.net,unfiltered.joindns4.eu,wikimedia-dns.org,warp.plus,cloudflareclient.com,cloudflareaccess.com
+--payload=tls_client_hello
+--lua-desync=hostfakesplit:host=ya.ru:midhost=host-2:seqovl=726:badsum:tcp_seq=-10000'
+	option enabled '1'
+	list filter_l7 'tls'
+	list protocol 'tcp'
+
+config strategy 'All'
+	option port '443,8443'
+	option script '--payload=tls_client_hello
+--lua-desync=fake:blob=stun2:tcp_ts=-600000:repeats=23
+--lua-desync=fake:blob=tls_clienthello_www_sferum_ru:tcp_ts=-600000:repeats=23
+--lua-desync=fake:blob=stun:tcp_ts=-600000:repeats=23
+--lua-desync=fakeddisorder:pos=2,midsld+3,sniext+2,endhost-2,midsld-3,host+1,-10:seqovl=midsld-4:seqovl_pattern=tls_clienthello_www_sferum_ru:tcp_ts=-600000
+--payload=http_req
+--lua-desync=fake:blob=tls_clienthello_max_ru:tcp_ts=-600000:repeats=23'
+	option enabled '1'
+	list filter_l3 'ipv4'
+	list filter_l7 'tls'
+	list protocol 'tcp'
 	list hostlist_exclude 'list_hosts_user_exclude'
+
+config strategy 'DNS_UDP'
+	option port '53,443,500,854,1701,2408,4500,7103'
+	option script '--payload=all
+--lua-desync=fake:blob=ACTIVE_GAME_UDP:repeats=10'
+	option enabled '1'
+	list filter_l3 'ipv4'
+	list protocol 'udp'
+	list ipset 'list_ipset_zapret_user_ip'
+
+config strategy 'DNS_TCP'
+	option port '443,8443,853'
+	list ipset 'list_ipset_zapret_user_ip'
+	option script '--payload=tls_client_hello
+--lua-desync=fake:blob=tls_clienthello_www_google_com:repeats=10:tcp_ts=-600000'
+	option enabled '1'
+	list protocol 'tcp'
+	list filter_l3 'ipv4'
+
+config strategy 'UDP'
+	option port '443'
 	option script '--payload=quic_initial
---lua-desync=fake:blob=fake_default_quic:repeats=11'
+--lua-desync=fake:blob=quic_initial_www_google_com:repeats=11'
+	option enabled '1'
+	list filter_l3 'ipv4'
+	list protocol 'udp'
+
+config finder 'finder'
+	option mode 'domains'
+	option domains 'youtube.com'
+	option http '0'
+	option tls12 '1'
+	option tls13 '0'
+	option quic '0'
+	option timeout '5'
+	option verbose '1'
+	option no_fake '0'
+	option no_multisplit '0'
+	option no_oob '0'
+	option no_seqovl '0'
+	option no_syndata '0'
+	option no_faked '0'
+	option no_hostfake '0'
+	option no_tcpseg '0'
+	option no_wssize '0'
+	option combo_only '0'
+	option no_combo_multi '0'
+	option no_combo_faked '0'
+	option no_combo_hostfake '0'
+	option no_combo_syndata '0'
+	option no_combo_oob '0'
+	option no_combo_ackdrop '0'
+	option no_combo_doublefake '0'
+	option no_combo_seqovl '0'
+	option no_combo_ipfrag '0'
+	option no_md5 '0'
+	option no_badsum '0'
+	option no_seq '0'
+	option no_ack '0'
+	option no_ts '0'
+	option no_flags '0'
+	option no_ttl '0'
+	option no_autottl '0'
+	list blob '0x00000000'
+	list blob '0x1603'
+	list blob 'ACTIVE_GAME_UDP'
+	list blob 'bgp_open'
+	list blob 'bitcoin'
+	list blob 'dht_find_node'
+	list blob 'dht_get_peers'
+	list blob 'discord-ip-discovery-with-port'
+	list blob 'discord-ip-discovery-without-port'
+	list blob 'dns'
+	list blob 'dtls_clienthello_w3_org'
+	list blob 'dtls_serverhello'
+	list blob 'fake_default_http'
+	list blob 'fake_default_quic'
+	list blob 'fake_default_tls'
+	list blob 'http_iana_org'
+	list blob 'isakmp_initiator_request'
+	list blob 'ntp4'
+	list blob 'quic_3'
+	list blob 'quic_4'
+	list blob 'quic_initial_dbankcloud_ru'
+	list blob 'quic_initial_facebook_com'
+	list blob 'quic_initial_facebook_com_quiche'
+	list blob 'quic_initial_rr1---sn-xguxaxjvh-n8me_googlevideo_com_kyber_1'
+	list blob 'quic_initial_rr1---sn-xguxaxjvh-n8me_googlevideo_com_kyber_2'
+	list blob 'quic_initial_rr2---sn-gvnuxaxjvh-o8ge_googlevideo_com'
+	list blob 'quic_initial_rutracker_org'
+	list blob 'quic_initial_rutracker_org_kyber_1'
+	list blob 'quic_initial_rutracker_org_kyber_2'
+	list blob 'quic_initial_vk_com'
+	list blob 'quic_initial_www_google_com'
+	list blob 'quic_short_header'
+	list blob 'quic2_example_com'
+	list blob 'rdp'
+	list blob 'rtsp_options'
+	list blob 'sip'
+	list blob 'sip_register'
+	list blob 'smtp_ehlo'
+	list blob 'snmp_get_next_request'
+	list blob 'stun'
+	list blob 'stun2'
+	list blob 'tls_alert'
+	list blob 'tls_clienthello_escapefromtarkov_com'
+	list blob 'tls_clienthello_google_com_tlsrec'
+	list blob 'tls_clienthello_gosuslugi_ru'
+	list blob 'tls_clienthello_iana_org'
+	list blob 'tls_clienthello_iana_org_bigsize'
+	list blob 'tls_clienthello_max_ru'
+	list blob 'tls_clienthello_rutracker_org_kyber'
+	list blob 'tls_clienthello_sberbank_ru'
+	list blob 'tls_clienthello_t2_ru'
+	list blob 'tls_clienthello_vk_com'
+	list blob 'tls_clienthello_vk_com_kyber'
+	list blob 'tls_clienthello_www_4pda_to'
+	list blob 'tls_clienthello_www_google_com'
+	list blob 'tls_clienthello_www_max_ru'
+	list blob 'tls_clienthello_www_onetrust_com'
+	list blob 'tls_clienthello_www_sferum_ru'
+	list blob 'tls_serverhello_google_com_tls13'
+	list blob 'wireguard_initiation'
+	list blob 'wireguard_response'
+	list blob 'zero_1024'
+	list blob 'zero_256'
+	list blob 'zero_512'
+	option fake_repeats '6'

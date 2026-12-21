@@ -203,4 +203,28 @@ grep -q "^add_list zapret2.IPSET_SCALAR.ipset='list_ipset_zapret_user_ip'$" "$TM
 [ "$(grep -c "^add_list zapret2.IPSET_BOTH.ipset=" "$TMP/uci_batch.log")" -eq 1 ] ||
 	{ echo 'FAIL: postinst duplicated ipset list' >&2; exit 1; }
 
-echo 'OK: uci2config scalar/list handling and postinst migration'
+# Verify the repository's default config generates the full router profile set.
+sed "s#/opt/zapret2#$TMP/opt/zapret2#g" \
+	"$REPO/zapret2/etc/config/zapret2" > "$TMP/etc/config/zapret2"
+mkdir -p "$TMP/opt/zapret2/ipset" "$TMP/opt/zapret2/files/fake"
+cp -a "$REPO/zapret2/ipset/." "$TMP/opt/zapret2/ipset/"
+cp -a "$REPO/zapret2/files/fake/." "$TMP/opt/zapret2/files/fake/"
+: > "$TMP/opt/zapret2/config"
+if ! UCI_CONFIG_DIR="$TMP/etc/config" ZAPRET_BASE="$TMP/opt/zapret2" \
+	bash "$TMP/uci2config" > "$TMP/out2.log" 2> "$TMP/err2.log"; then
+	echo 'FAIL: uci2config failed on repository defaults' >&2
+	cat "$TMP/out2.log" "$TMP/err2.log" >&2
+	exit 1
+fi
+for s in All Yv35 DNS_TCP DNS_UDP DOH UDP; do
+	grep -q -- "--name=$s" "$TMP/opt/zapret2/config" ||
+		{ echo "FAIL: repository defaults missing enabled strategy $s" >&2; exit 1; }
+done
+grep -q "^config strategy 'YVideo'" "$REPO/zapret2/etc/config/zapret2" ||
+	{ echo 'FAIL: repository defaults missing disabled strategy YVideo' >&2; exit 1; }
+grep -q -- "--ipset=$TMP/opt/zapret2/ipset/zapret_ipset_zapret_user_ip.txt" "$TMP/opt/zapret2/config" ||
+	{ echo 'FAIL: repository defaults missing ipset option' >&2; exit 1; }
+grep -q -- "--hostlist-exclude=$TMP/opt/zapret2/ipset/zapret_hosts_user_exclude.txt" "$TMP/opt/zapret2/config" ||
+	{ echo 'FAIL: repository defaults missing hostlist-exclude option' >&2; exit 1; }
+
+echo 'OK: uci2config scalar/list handling, postinst migration and repository defaults'

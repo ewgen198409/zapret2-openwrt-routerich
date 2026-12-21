@@ -99,3 +99,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # GITHUB_TOKEN events don't trigger on.push, so dispatch explicitly.
         run: gh workflow run build.yml --ref main
+
+      # Keep the run list readable. Running/queued runs are never deleted.
+      - name: Prune old workflow runs
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          KEEP: 3
+        run: bash .github/prune-runs.sh
