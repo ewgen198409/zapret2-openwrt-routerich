@@ -69,7 +69,7 @@ _zapret2_migrate_scalar_lists() {
 				for (vk in seen) {
 					split(vk, vp, SUBSEP)
 					if (vp[1] == p[1] && vp[2] == p[2])
-						print "add_list zapret2." vp[1] "." vp[2] " " q vp[3] q
+						print "add_list zapret2." vp[1] "." vp[2] "=" q vp[3] q
 				}
 			}
 		}

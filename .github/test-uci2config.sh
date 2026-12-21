@@ -198,9 +198,9 @@ IPKG_INSTROOT="$TMP/root" UCI_BATCH_LOG="$TMP/uci_batch.log" \
 
 grep -q "^delete zapret2.IPSET_SCALAR.ipset$" "$TMP/uci_batch.log" ||
 	{ echo 'FAIL: postinst did not delete scalar ipset' >&2; exit 1; }
-grep -q "^add_list zapret2.IPSET_SCALAR.ipset 'list_ipset_zapret_user_ip'$" "$TMP/uci_batch.log" ||
+grep -q "^add_list zapret2.IPSET_SCALAR.ipset='list_ipset_zapret_user_ip'$" "$TMP/uci_batch.log" ||
 	{ echo 'FAIL: postinst did not add ipset list' >&2; exit 1; }
-[ "$(grep -c "^add_list zapret2.IPSET_BOTH.ipset " "$TMP/uci_batch.log")" -eq 1 ] ||
+[ "$(grep -c "^add_list zapret2.IPSET_BOTH.ipset=" "$TMP/uci_batch.log")" -eq 1 ] ||
 	{ echo 'FAIL: postinst duplicated ipset list' >&2; exit 1; }
 
 echo 'OK: uci2config scalar/list handling and postinst migration'
