@@ -28,6 +28,12 @@ sanitize_value() {
     printf '%s' "$1" | tr -cd 'a-zA-Z0-9 ,.:=/\n_-'
 }
 
+# Warn once when a list-only UCI option was written in scalar form.
+warn_scalar_option() {
+    printf 'WARNING: zapret2.%s.%s is a scalar option; use a list instead\n' \
+        "$1" "$2" >&2
+}
+
 # Validate hex value (for marks)
 validate_hex() {
     printf '%s' "$1" | grep -qE '^0x[0-9a-fA-F]+$'
@@ -270,6 +276,7 @@ _process_strategy() {
     [ -z "$proto_list" ] && {
         local proto_str=""
         config_get proto_str "$section" protocol "tcp"
+        [ "$proto_str" = "tcp" ] || warn_scalar_option "$section" protocol
         for p in $proto_str; do _add_proto "$p"; done
     }
     [ -z "$proto_list" ] && proto_list="tcp"
@@ -280,19 +287,31 @@ _process_strategy() {
 
     # L3 filters (comma-separated: ipv4, ipv6)
     local l3_list=""
-    _add_l3() {
+    _append_l3() {
         local l3="$1"
-        case "$l3" in
-            ipv4|ipv6)
+        case ",$l3_list," in
+            *,"$l3",*) ;;
+            *)
                 [ -n "$l3_list" ] && l3_list="$l3_list,$l3" || l3_list="$l3"
                 ;;
         esac
+    }
+    _add_l3() {
+        local l3 token
+        for l3 in $(printf '%s' "$1" | tr ',' ' '); do
+            case "$l3" in
+                ipv4|ipv6) _append_l3 "$l3" ;;
+            esac
+        done
     }
     config_list_foreach "$section" filter_l3 _add_l3
     [ -z "$l3_list" ] && {
         local filter_l3_str=""
         config_get filter_l3_str "$section" filter_l3 ""
-        [ -n "$filter_l3_str" ] && _add_l3 "$filter_l3_str"
+        if [ -n "$filter_l3_str" ]; then
+            warn_scalar_option "$section" filter_l3
+            _add_l3 "$filter_l3_str"
+        fi
     }
     [ -n "$l3_list" ] && filter_opts="$filter_opts --filter-l3=$l3_list"
 
@@ -326,7 +345,10 @@ _process_strategy() {
     [ -z "$l7_list" ] && {
         local filter_l7_str=""
         config_get filter_l7_str "$section" filter_l7 ""
-        [ -n "$filter_l7_str" ] && _add_l7 "$filter_l7_str"
+        if [ -n "$filter_l7_str" ]; then
+            warn_scalar_option "$section" filter_l7
+            _add_l7 "$filter_l7_str"
+        fi
     }
     [ -n "$l7_list" ] && filter_opts="$filter_opts --filter-l7=$l7_list"
 
@@ -360,7 +382,10 @@ _process_strategy() {
     [ "$hostlist_processed" = "0" ] && {
         local hostlist_str=""
         config_get hostlist_str "$section" hostlist ""
-        [ -n "$hostlist_str" ] && _add_hostlist "$hostlist_str"
+        if [ -n "$hostlist_str" ]; then
+            warn_scalar_option "$section" hostlist
+            _add_hostlist "$hostlist_str"
+        fi
     }
 
     # Exclude hostlists - validate paths
@@ -386,11 +411,16 @@ _process_strategy() {
     [ "$exclude_processed" = "0" ] && {
         local exclude_str=""
         config_get exclude_str "$section" hostlist_exclude ""
-        [ -n "$exclude_str" ] && _add_exclude "$exclude_str"
+        if [ -n "$exclude_str" ]; then
+            warn_scalar_option "$section" hostlist_exclude
+            _add_exclude "$exclude_str"
+        fi
     }
 
     # IP sets - validate paths
+    # Handles both list option (normal) and scalar option (legacy/manual config).
     local ipset_opts=""
+    local ipset_processed=0
     _add_ipset() {
         local list_name="$1" list_path
         config_get list_path "$list_name" path
@@ -399,14 +429,25 @@ _process_strategy() {
         case "$list_path" in *../*|*..*) return ;; esac
         if [ -f "${list_path}.gz" ]; then
             ipset_opts="$ipset_opts --ipset=${list_path}.gz"
+            ipset_processed=1
         elif [ -f "$list_path" ]; then
             ipset_opts="$ipset_opts --ipset=$list_path"
+            ipset_processed=1
         fi
     }
     config_list_foreach "$section" ipset _add_ipset
+    [ "$ipset_processed" = "0" ] && {
+        local ipset_str=""
+        config_get ipset_str "$section" ipset ""
+        if [ -n "$ipset_str" ]; then
+            warn_scalar_option "$section" ipset
+            _add_ipset "$ipset_str"
+        fi
+    }
 
     # Exclude IP sets - validate paths
     local ipset_exclude_opts=""
+    local ipset_exclude_processed=0
     _add_ipset_exclude() {
         local list_name="$1" list_path
         config_get list_path "$list_name" path
@@ -415,11 +456,21 @@ _process_strategy() {
         case "$list_path" in *../*|*..*) return ;; esac
         if [ -f "${list_path}.gz" ]; then
             ipset_exclude_opts="$ipset_exclude_opts --ipset-exclude=${list_path}.gz"
+            ipset_exclude_processed=1
         elif [ -f "$list_path" ]; then
             ipset_exclude_opts="$ipset_exclude_opts --ipset-exclude=$list_path"
+            ipset_exclude_processed=1
         fi
     }
     config_list_foreach "$section" ipset_exclude _add_ipset_exclude
+    [ "$ipset_exclude_processed" = "0" ] && {
+        local ipset_exclude_str=""
+        config_get ipset_exclude_str "$section" ipset_exclude ""
+        if [ -n "$ipset_exclude_str" ]; then
+            warn_scalar_option "$section" ipset_exclude
+            _add_ipset_exclude "$ipset_exclude_str"
+        fi
+    }
 
     # Autohostlist - per-strategy setting
     local strategy_autohostlist strategy_autohostlist_debuglog

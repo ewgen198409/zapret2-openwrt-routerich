@@ -5,3 +5,86 @@
 # Pass the package name explicitly: apk executes scripts under hashed filenames,
 # so "$0" cannot be used to derive it.
 default_postinst zapret2 "$@"
+
+# Convert list-only strategy options that were written in scalar form by an old
+# config or by hand. uci2config accepts scalar values as a fallback, but keeping
+# them scalar is fragile and easy to break again.
+_zapret2_migrate_scalar_lists() {
+	local cfgdir exp batch uci_args=''
+	cfgdir="${IPKG_INSTROOT}/etc/config"
+	[ -f "$cfgdir/zapret2" ] || return 0
+	command -v uci >/dev/null 2>&1 || return 0
+	[ -n "${IPKG_INSTROOT}" ] && uci_args="-c ${cfgdir}"
+
+	exp="$(mktemp /tmp/zapret2-uci-export.XXXXXX)" || return 0
+	batch="$(mktemp /tmp/zapret2-uci-batch.XXXXXX)" || {
+		rm -f "$exp"
+		return 0
+	}
+
+	# shellcheck disable=SC2086
+	uci $uci_args -q export zapret2 > "$exp" 2>/dev/null || {
+		rm -f "$exp" "$batch"
+		return 0
+	}
+
+	awk -v q="$(printf "'")" '
+		function clean(v) { gsub(/[\047"]/, "", v); return v }
+		function is_listopt(k) {
+			return k ~ /^(ipset|ipset_exclude|hostlist|hostlist_exclude|filter_l3|filter_l7|protocol)$/
+		}
+		BEGIN { insec = 0 }
+		/^config strategy / {
+			insec = 1
+			sec = clean($3)
+			next
+		}
+		/^config / { insec = 0; next }
+		!insec { next }
+		/^[[:space:]]*list / {
+			key = $2
+			if (!is_listopt(key)) next
+			val = clean($3)
+			seen[sec SUBSEP key SUBSEP val] = 1
+			next
+		}
+		/^[[:space:]]*option / {
+			key = $2
+			if (!is_listopt(key)) next
+			val = clean($3)
+			n = split(val, parts, /[ \t,]+/)
+			added = 0
+			for (i = 1; i <= n; i++) {
+				if (parts[i] == "") continue
+				seen[sec SUBSEP key SUBSEP parts[i]] = 1
+				added = 1
+			}
+			if (added) scalar[sec SUBSEP key] = 1
+			next
+		}
+		END {
+			for (k in scalar) {
+				split(k, p, SUBSEP)
+				print "delete zapret2." p[1] "." p[2]
+				for (vk in seen) {
+					split(vk, vp, SUBSEP)
+					if (vp[1] == p[1] && vp[2] == p[2])
+						print "add_list zapret2." vp[1] "." vp[2] " " q vp[3] q
+				}
+			}
+		}
+	' "$exp" > "$batch"
+
+	if [ -s "$batch" ]; then
+		# shellcheck disable=SC2086
+		uci $uci_args batch < "$batch" >/dev/null 2>&1 || true
+		# shellcheck disable=SC2086
+		uci $uci_args commit zapret2 >/dev/null 2>&1 || true
+	fi
+
+	rm -f "$exp" "$batch"
+	return 0
+}
+
+_zapret2_migrate_scalar_lists
+exit 0

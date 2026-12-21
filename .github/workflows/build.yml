@@ -147,6 +147,9 @@ jobs:
           pattern: pkgs-*
           merge-multiple: true
           path: packages/
+      - name: Smoke test UCI generator
+        run: bash .github/test-uci2config.sh
+
       - name: Smoke test packages
         run: bash .github/smoke-test.sh packages "${{ needs.meta.outputs.version }}"
 
