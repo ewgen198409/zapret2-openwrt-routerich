@@ -107,5 +107,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          KEEP: 3
+          KEEP: 2
         run: bash .github/prune-runs.sh

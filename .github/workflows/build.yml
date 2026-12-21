@@ -140,6 +140,8 @@ jobs:
   verify:
     needs: [meta, build, luci]
     runs-on: ubuntu-latest
+    permissions:
+      actions: write       # prune old workflow runs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -152,6 +154,17 @@ jobs:
 
       - name: Smoke test packages
         run: bash .github/smoke-test.sh packages "${{ needs.meta.outputs.version }}"
+
+      # Keep the newest 3 runs per workflow. The current run is still
+      # in_progress here, so KEEP=2 leaves room for it after it finishes.
+      - name: Prune old workflow runs
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          KEEP: 2
+        run: bash .github/prune-runs.sh
 
   release:
     needs: [meta, build, luci, verify]
