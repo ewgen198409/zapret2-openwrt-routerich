@@ -53,10 +53,9 @@ bar() {
 	_i=0
 	while [ "$_i" -lt "$_empty" ]; do printf '-'; _i=$((_i + 1)); done
 	printf '] %3d%%  %s' "$_p" "$_msg"
-	[ "$_p" -ge 100 ] && printf '\n'
 	return 0
 }
-step() { STEP=$((STEP + 1)); bar $(( STEP * 100 / TOTAL )) "$1"; }
+step() { STEP=$((STEP + 1)); bar $(( STEP * 100 / TOTAL )) "$1"; printf '\n'; }
 
 ask() {
 	# ask "question" -> 0 for yes, 1 for no

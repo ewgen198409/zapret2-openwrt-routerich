@@ -69,7 +69,6 @@ bar() {
 	_i=0
 	while [ "$_i" -lt "$_empty" ]; do printf '-'; _i=$((_i + 1)); done
 	printf '] %3d%%  %s' "$_pct" "$_msg"
-	[ "$_pct" -ge 100 ] && printf '\n'
 	return 0
 }
 
@@ -84,9 +83,25 @@ step() {
 	STEP=$((STEP + 1))
 	STEP_TS=$(date +%s)
 	bar $(( STEP * 100 / TOTAL )) "$1"
+	printf '\n'
 }
 
-subbar() { printf '    '; bar "$1" "$2"; }
+subbar() {
+	printf '    '
+	bar "$1" "$2"
+	[ "$1" -ge 100 ] && printf '\n'
+	return 0
+}
+
+menu_header() {
+	printf '\n'
+	line '-'
+	printf '%b\n' "${BLUE}  $1${NC}"
+	line '-'
+}
+menu_item() {
+	printf '%b\n' "  ${CYAN}$1)${NC}  $2"
+}
 
 ask() {
 	printf '%b\n' "${YELLOW}[?]${NC} $1 [Y/n] "
@@ -191,6 +206,7 @@ resolve_latest_tag() {
 
 LATEST_TAG=''
 if [ -z "$VERSION" ] && [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
+	subbar 0 'fetching release list from GitHub'
 	if fetch "$API/releases?per_page=5" "$RELEASES_JSON" 2>/dev/null; then
 		awk '
 			/"tag_name":/ {
@@ -200,29 +216,31 @@ if [ -z "$VERSION" ] && [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
 				if (s != "" && !seen[s]++) print s
 			}' "$RELEASES_JSON" > "$TMP/tags.txt"
 	fi
+	subbar 100 'release list received'
 	if [ -s "$TMP/tags.txt" ]; then
 		LATEST_TAG=$(head -1 "$TMP/tags.txt")
-		printf '%b\n' "${CYAN}  Available releases:${NC}"
+		menu_header 'Выбор версии Zapret2'
 		_i=0
 		while IFS= read -r _t; do
 			_i=$((_i + 1))
 			[ "$_i" -gt 5 ] && break
 			if [ "$_i" = 1 ]; then
-				printf '    1) %s  (latest)\n' "$_t"
+				menu_item "$_i" "$_t  (последняя)"
 			else
-				printf '    %d) %s\n' "$_i" "$_t"
+				menu_item "$_i" "$_t"
 			fi
 		done < "$TMP/tags.txt"
-		printf '    0) Enter tag manually\n'
-		printf '%b\n' "${YELLOW}[?]${NC} Select release [1]: "
+		menu_item 0 'Ввести тег вручную'
+		printf '\n'
+		printf '%b\n' "${YELLOW}[?]${NC} Выберите версию [1]: "
 		read -r _choice
 		case "$_choice" in
 			''|1) VERSION="$LATEST_TAG" ;;
 			0)
-				printf '%b\n' "${YELLOW}[?]${NC} Enter release tag (e.g. v1.0.9): "
+				printf '%b\n' "${YELLOW}[?]${NC} Введите тег (например v1.0.8): "
 				read -r VERSION
 				;;
-			*[!0-9]*|'') fail 'invalid release selection' ;;
+			*[!0-9]*) fail 'invalid release selection' ;;
 			*)
 				VERSION=$(sed -n "${_choice}p" "$TMP/tags.txt")
 				;;
@@ -244,10 +262,11 @@ info "version: $VERSION (latest: $LATEST_TAG)"
 step 'Selecting installation mode'
 if [ -z "$MODE" ]; then
 	if [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
-		printf '%b\n' "${CYAN}  Installation mode:${NC}"
-		printf '    1) Установка Zapret2 (сохранить текущую конфигурацию)\n'
-		printf '    2) Чистая установка Zapret2 (удалить хвосты)\n'
-		printf '%b\n' "${YELLOW}[?]${NC} Select [1]: "
+		menu_header 'Режим установки'
+		menu_item 1 'Установка Zapret2 (новая установка или обновление; настройки сохраняются)'
+		menu_item 2 'Чистая переустановка Zapret2 (удаление хвостов)'
+		printf '\n'
+		printf '%b\n' "${YELLOW}[?]${NC} Выберите режим [1]: "
 		read -r _m
 		case "$_m" in
 			''|1) MODE=install ;;
@@ -262,19 +281,24 @@ info "mode:    $MODE"
 
 if [ "$MODE" = clean ]; then
 	if [ "$BACKUP" = yes ]; then
-		:
+		info 'clean reinstall: configuration will be backed up and restored'
 	elif [ "$BACKUP" = no ]; then
-		warn 'backup disabled'
+		warn 'clean reinstall without backup: package defaults will be used'
 	elif [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
-		if ask 'Save configuration files before clean install?'; then
-			BACKUP=yes
-		else
-			BACKUP=no
-			warn 'clean install without backup: leftover config will be removed'
-		fi
+		menu_header 'Чистая переустановка: конфигурация'
+		menu_item 1 'Без бэкапа — удалить хвосты и поставить дефолты из пакета'
+		menu_item 2 'С бэкапом — сохранить и восстановить текущую конфигурацию после установки'
+		printf '\n'
+		printf '%b\n' "${YELLOW}[?]${NC} Выберите вариант [1]: "
+		read -r _b
+		case "$_b" in
+			''|1) BACKUP=no; warn 'no backup: package defaults will be used' ;;
+			2) BACKUP=yes ;;
+			*) fail 'invalid backup selection' ;;
+		esac
 	else
 		BACKUP=no
-		warn 'non-interactive clean install: no backup (pass --backup to save config)'
+		warn 'non-interactive clean install: no backup (pass --backup to save and restore config)'
 	fi
 fi
 
