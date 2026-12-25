@@ -1,0 +1,410 @@
+#!/bin/sh
+# Universal installer for zapret2-openwrt-routerich.
+# Runs directly on the OpenWrt router.
+#
+# One-liner:
+#   wget -O /tmp/zapret2-install.sh \
+#     https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh \
+#     && sh /tmp/zapret2-install.sh
+#
+# Alternative:
+#   curl -fsSL -o /tmp/zapret2-install.sh \
+#     https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh \
+#     && sh /tmp/zapret2-install.sh
+#
+# Options:
+#   --install    install while keeping current configuration (non-interactive)
+#   --update     alias for --install
+#   --clean      clean install (remove leftovers; ask about backup in TTY)
+#   --backup     force config backup before clean install (default with --yes --clean: no)
+#   --no-backup  skip backup prompt entirely
+#   --yes        do not ask for menu confirmation
+#   [tag]        release tag to install (default: latest GitHub release)
+#   --version <tag>
+#
+# In interactive mode you can choose both the release version and the mode.
+
+set -eu
+
+REPO='ewgen198409/zapret2-openwrt-routerich'
+RAW="https://raw.githubusercontent.com/$REPO/main/scripts/install.sh"
+API="https://api.github.com/repos/$REPO"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+TMP=''
+START_TS=$(date +%s)
+BACKUP_PATH=''
+VERSION=''
+MODE=''
+CONFIRM=0
+BACKUP=auto
+
+line() { printf '%*s\n' 64 '' | tr ' ' "$1"; }
+header() {
+	line '='
+	printf '%b\n' "${BLUE}  zapret2-openwrt-routerich  |  universal installer${NC}"
+	printf '%b\n' "${CYAN}  repo: https://github.com/$REPO${NC}"
+	printf '%b\n' "${CYAN}  raw:  $RAW${NC}"
+	line '='
+}
+info() { printf '%b\n' "${GREEN}[*]${NC} $*"; }
+warn() { printf '%b\n' "${YELLOW}[!]${NC} $*"; }
+fail() { printf '%b\n' "${RED}[x]${NC} $*" >&2; exit 1; }
+
+bar() {
+	_pct=$1; _msg=$2; _width=28
+	[ "$_pct" -lt 0 ] 2>/dev/null && _pct=0
+	[ "$_pct" -gt 100 ] 2>/dev/null && _pct=100
+	_filled=$(( _pct * _width / 100 ))
+	_empty=$(( _width - _filled ))
+	printf '\r  ['
+	_i=0
+	while [ "$_i" -lt "$_filled" ]; do printf '#'; _i=$((_i + 1)); done
+	_i=0
+	while [ "$_i" -lt "$_empty" ]; do printf '-'; _i=$((_i + 1)); done
+	printf '] %3d%%  %s' "$_pct" "$_msg"
+	[ "$_pct" -ge 100 ] && printf '\n'
+	return 0
+}
+
+TOTAL=9
+STEP=0
+STEP_TS=$(date +%s)
+step() {
+	if [ "$STEP" -gt 0 ]; then
+		_now=$(date +%s)
+		printf '%b\n' "${CYAN}      stage time: $(( _now - STEP_TS ))s${NC}"
+	fi
+	STEP=$((STEP + 1))
+	STEP_TS=$(date +%s)
+	bar $(( STEP * 100 / TOTAL )) "$1"
+}
+
+subbar() { printf '    '; bar "$1" "$2"; }
+
+ask() {
+	printf '%b\n' "${YELLOW}[?]${NC} $1 [Y/n] "
+	read -r _ans
+	case "$_ans" in
+		''|y|Y|yes|YES|Yes) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+fetch() {
+	_url="$1"; _out="$2"
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --max-time 300 -o "$_out" "$_url"
+	else
+		wget -q -O "$_out" "$_url"
+	fi
+}
+
+fmt_size() {
+	_b=$(wc -c < "$1" 2>/dev/null || echo 0)
+	if [ "$_b" -ge 1048576 ] 2>/dev/null; then
+		awk -v b="$_b" 'BEGIN { printf "%.1f MiB", b / 1048576 }'
+	elif [ "$_b" -ge 1024 ] 2>/dev/null; then
+		awk -v b="$_b" 'BEGIN { printf "%.1f KiB", b / 1024 }'
+	else
+		printf '%s B' "$_b"
+	fi
+}
+
+cleanup_tmp() {
+	[ -n "$TMP" ] && rm -rf "$TMP"
+}
+trap 'cleanup_tmp' EXIT HUP INT TERM
+
+# ---------------------------------------------------------------- arguments
+_next_ver=0
+for a in "$@"; do
+	if [ "$_next_ver" = 1 ]; then
+		VERSION="$a"; _next_ver=0; continue
+	fi
+	case "$a" in
+		--install|--update) MODE='install' ;;
+		--clean) MODE='clean' ;;
+		--backup) BACKUP=yes ;;
+		--no-backup) BACKUP=no ;;
+		--yes) CONFIRM=1 ;;
+		--version) _next_ver=1 ;;
+		-*) warn "unknown option: $a" ;;
+		*) VERSION="$a" ;;
+	esac
+done
+[ "$_next_ver" = 0 ] || fail '--version requires a tag'
+
+header
+step 'Detecting router'
+
+[ -f /etc/openwrt_release ] || fail '/etc/openwrt_release not found — is this OpenWrt?'
+. /etc/openwrt_release
+ARCH="${DISTRIB_ARCH:-}"
+REL="${DISTRIB_RELEASE:-unknown}"
+
+if command -v apk >/dev/null 2>&1; then
+	PKG=apk
+	EXT=apk
+elif command -v opkg >/dev/null 2>&1; then
+	PKG=opkg
+	EXT=ipk
+else
+	fail 'neither apk nor opkg found'
+fi
+
+case "$ARCH" in
+	aarch64_cortex-a53|x86_64|mipsel_24kc) ;;
+	'') fail 'cannot detect architecture from /etc/openwrt_release' ;;
+	*) warn "unlisted architecture '$ARCH' — will try assets named zapret2_${ARCH}.${EXT}" ;;
+esac
+
+ZAPRET_ASSET="zapret2_${ARCH}.${EXT}"
+LUCI_ASSET="luci-app-zapret2.${EXT}"
+info "arch:    $ARCH"
+info "release: $REL"
+info "manager: $PKG (.${EXT})"
+info "assets:  $ZAPRET_ASSET, $LUCI_ASSET"
+
+TMP=$(mktemp -d /tmp/zapret2-install.XXXXXX) || fail 'cannot create temp dir'
+RELEASES_JSON="$TMP/releases.json"
+
+step 'Choosing release version'
+
+resolve_latest_tag() {
+	if fetch "$API/releases/latest" "$TMP/latest.json" 2>/dev/null; then
+		sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/latest.json" | head -1
+		return 0
+	fi
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/"$REPO"/releases/latest 2>/dev/null |
+			sed 's#.*/tag/##'
+	fi
+	return 0
+}
+
+LATEST_TAG=''
+if [ -z "$VERSION" ] && [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
+	if fetch "$API/releases?per_page=5" "$RELEASES_JSON" 2>/dev/null; then
+		awk '
+			/"tag_name":/ {
+				s = $0
+				sub(/.*"tag_name": *"/, "", s)
+				sub(/".*/, "", s)
+				if (s != "" && !seen[s]++) print s
+			}' "$RELEASES_JSON" > "$TMP/tags.txt"
+	fi
+	if [ -s "$TMP/tags.txt" ]; then
+		LATEST_TAG=$(head -1 "$TMP/tags.txt")
+		printf '%b\n' "${CYAN}  Available releases:${NC}"
+		_i=0
+		while IFS= read -r _t; do
+			_i=$((_i + 1))
+			[ "$_i" -gt 5 ] && break
+			if [ "$_i" = 1 ]; then
+				printf '    1) %s  (latest)\n' "$_t"
+			else
+				printf '    %d) %s\n' "$_i" "$_t"
+			fi
+		done < "$TMP/tags.txt"
+		printf '    0) Enter tag manually\n'
+		printf '%b\n' "${YELLOW}[?]${NC} Select release [1]: "
+		read -r _choice
+		case "$_choice" in
+			''|1) VERSION="$LATEST_TAG" ;;
+			0)
+				printf '%b\n' "${YELLOW}[?]${NC} Enter release tag (e.g. v1.0.9): "
+				read -r VERSION
+				;;
+			*[!0-9]*|'') fail 'invalid release selection' ;;
+			*)
+				VERSION=$(sed -n "${_choice}p" "$TMP/tags.txt")
+				;;
+		esac
+		[ -n "$VERSION" ] || fail 'empty release tag'
+	else
+		warn 'GitHub API unavailable — using latest release'
+		VERSION="$(resolve_latest_tag)"
+	fi
+fi
+
+if [ -z "$VERSION" ]; then
+	VERSION="$(resolve_latest_tag)"
+fi
+[ -n "$VERSION" ] || fail 'cannot resolve release tag; pass it as an argument'
+LATEST_TAG="${LATEST_TAG:-$VERSION}"
+info "version: $VERSION (latest: $LATEST_TAG)"
+
+step 'Selecting installation mode'
+if [ -z "$MODE" ]; then
+	if [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
+		printf '%b\n' "${CYAN}  Installation mode:${NC}"
+		printf '    1) Установка Zapret2 (сохранить текущую конфигурацию)\n'
+		printf '    2) Чистая установка Zapret2 (удалить хвосты)\n'
+		printf '%b\n' "${YELLOW}[?]${NC} Select [1]: "
+		read -r _m
+		case "$_m" in
+			''|1) MODE=install ;;
+			2) MODE=clean ;;
+			*) fail 'invalid installation mode' ;;
+		esac
+	else
+		MODE=install
+	fi
+fi
+info "mode:    $MODE"
+
+if [ "$MODE" = clean ]; then
+	if [ "$BACKUP" = yes ]; then
+		:
+	elif [ "$BACKUP" = no ]; then
+		warn 'backup disabled'
+	elif [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
+		if ask 'Save configuration files before clean install?'; then
+			BACKUP=yes
+		else
+			BACKUP=no
+			warn 'clean install without backup: leftover config will be removed'
+		fi
+	else
+		BACKUP=no
+		warn 'non-interactive clean install: no backup (pass --backup to save config)'
+	fi
+fi
+
+# ---------------------------------------------------------------- download
+step 'Downloading packages'
+BASE_URL="https://github.com/$REPO/releases/download/$VERSION"
+ZPKG="$TMP/$ZAPRET_ASSET"
+LPKG="$TMP/$LUCI_ASSET"
+
+download_one() {
+	_url="$1"; _out="$2"; _label="$3"; _idx="$4"; _total="$5"
+	subbar 0 "[$_idx/$_total] GET $_label"
+	if ! fetch "$_url" "$_out"; then
+		subbar 0 "[$_idx/$_total] GET $_label — FAILED"
+		fail "download failed: $_url (check tag $VERSION and assets for $ARCH)"
+	fi
+	[ -s "$_out" ] || fail "empty download: $_label"
+	subbar 100 "[$_idx/$_total] $_label  ($(fmt_size "$_out"))"
+}
+
+download_one "$BASE_URL/$ZAPRET_ASSET" "$ZPKG" "$ZAPRET_ASSET" 1 2
+download_one "$BASE_URL/$LUCI_ASSET" "$LPKG" "$LUCI_ASSET" 2 2
+info 'all packages downloaded to router'
+
+# ---------------------------------------------------------------- backup
+step 'Saving configuration'
+if [ "$BACKUP" = yes ]; then
+	set --
+	for p in etc/config/zapret2 opt/zapret2/ipset; do
+		[ -e "/$p" ] && set -- "$@" "$p"
+	done
+	for f in /opt/zapret2/lua/fs-*.lua \
+	         /opt/zapret2/init.d/openwrt/custom.d/*.sh \
+	         /opt/zapret2/files/fake/*.bin; do
+		[ -f "$f" ] && set -- "$@" "${f#/}"
+	done
+	if [ "$#" -gt 0 ]; then
+		BACKUP_PATH="/tmp/zapret2-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+		subbar 0 'creating configuration archive'
+		if tar -czf "$BACKUP_PATH" -C / "$@" 2>/dev/null; then
+			subbar 100 "backup: $BACKUP_PATH ($(fmt_size "$BACKUP_PATH"), $# paths)"
+		else
+			fail 'cannot create backup archive'
+		fi
+	else
+		warn 'nothing to back up'
+	fi
+else
+	info 'no backup requested'
+fi
+
+# ---------------------------------------------------------------- cleanup
+step 'Preparing system'
+if [ "$MODE" = clean ]; then
+	subbar 10 'stopping and disabling service'
+	[ -x /etc/init.d/zapret2 ] && {
+		/etc/init.d/zapret2 stop >/dev/null 2>&1 || true
+		/etc/init.d/zapret2 disable >/dev/null 2>&1 || true
+	}
+	subbar 35 'removing old packages'
+	if [ "$PKG" = apk ]; then
+		apk del luci-app-zapret2 zapret2 >/dev/null 2>&1 || true
+	else
+		opkg remove luci-app-zapret2 zapret2 >/dev/null 2>&1 || true
+	fi
+	subbar 65 'removing leftover files'
+	rm -rf /opt/zapret2
+	rm -f /etc/config/zapret2 /etc/config/zapret2-opkg /etc/config/zapret2.apk-new
+	rm -f /etc/config/zapret2.bak* /etc/config/zapret2-*
+	rm -f /etc/rc.d/*zapret2* /etc/uci-defaults/*zapret2*
+	subbar 100 'leftovers removed'
+else
+	subbar 20 'stopping service before install'
+	[ -x /etc/init.d/zapret2 ] && /etc/init.d/zapret2 stop >/dev/null 2>&1 || true
+	subbar 100 'current configuration kept'
+fi
+
+# ---------------------------------------------------------------- install
+step 'Installing packages'
+subbar 20 'installing from local files'
+if [ "$PKG" = apk ]; then
+	apk add --allow-untrusted --force-non-repository --force-reinstall \
+		--force-overwrite "$ZPKG" "$LPKG" >/dev/null
+else
+	opkg install --force-reinstall "$ZPKG" "$LPKG" >/dev/null
+fi
+subbar 100 'packages installed'
+
+# ---------------------------------------------------------------- restore
+step 'Restoring configuration'
+if [ "$MODE" = clean ] && [ -n "$BACKUP_PATH" ] && [ -f "$BACKUP_PATH" ]; then
+	subbar 20 'extracting saved files'
+	tar -xzf "$BACKUP_PATH" -C /
+	subbar 100 "restored from $BACKUP_PATH"
+else
+	info 'using package defaults'
+fi
+
+# ---------------------------------------------------------------- activate
+step 'Applying configuration and starting service'
+subbar 15 'generating runtime config'
+/opt/zapret2/init.d/openwrt/uci2config >/dev/null 2>&1 || fail 'uci2config failed'
+subbar 45 'enabling service'
+/etc/init.d/zapret2 enable >/dev/null 2>&1 || true
+subbar 75 'starting service'
+/etc/init.d/zapret2 start >/dev/null 2>&1 || fail 'service failed to start'
+sleep 2
+subbar 100 'service started'
+
+# ---------------------------------------------------------------- verify
+step 'Verifying'
+NFQ=0
+for p in /proc/[0-9]*; do
+	c=$(cat "$p/comm" 2>/dev/null || true)
+	[ "$c" = nfqws2 ] && NFQ=$((NFQ + 1))
+done
+STATUS="$(/etc/init.d/zapret2 status 2>&1 || true)"
+VALIDATE="$(/usr/bin/zapret2 validate-strategies 2>/dev/null || echo '{}')"
+CFGERR=$(cat /tmp/zapret2/config-error 2>/dev/null || echo NONE)
+[ "$NFQ" -gt 0 ] || fail "no nfqws2 process running ($STATUS)"
+[ "$CFGERR" = NONE ] || fail "config error: $CFGERR"
+subbar 100 "instances=$NFQ  validate=$VALIDATE"
+info "status: $STATUS"
+
+TOTAL_SEC=$(( $(date +%s) - START_TS ))
+line '='
+printf '%b\n' "${GREEN}  DONE: Zapret2 $VERSION installed (${MODE})${NC}"
+[ -n "$BACKUP_PATH" ] && printf '%b\n' "${CYAN}  backup: $BACKUP_PATH${NC}"
+printf '%b\n' "${CYAN}  elapsed: ${TOTAL_SEC}s${NC}"
+line '='
+
+rm -f /tmp/zapret2-install.sh
+exit 0

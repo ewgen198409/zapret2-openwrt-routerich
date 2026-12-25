@@ -90,7 +90,44 @@ bash .github/smoke-test.sh .github/out "$VERSION"
 
 ## Установка
 
-Проверьте архитектуру:
+Универсальный скрипт работает прямо на роутере: сам определяет архитектуру,
+версию OpenWrt, `opkg`/`apk` и доступные релизы GitHub. Пакеты сначала
+скачиваются в `/tmp` роутера, затем устанавливаются локально; вывод с цветными
+этапами и прогресс-барами.
+
+```sh
+wget -O /tmp/zapret2-install.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh && sh /tmp/zapret2-install.sh
+```
+
+То же через `curl`:
+
+```sh
+curl -fsSL -o /tmp/zapret2-install.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh && sh /tmp/zapret2-install.sh
+```
+
+В интерактивном режиме сначала выбирается **версия** (последняя по умолчанию,
+список последних релизов или ручной ввод тега), затем **режим**:
+
+1. **Установка Zapret2** — сохранить текущую конфигурацию, списки и кастомные файлы.
+2. **Чистая установка Zapret2** — удалить хвосты и поставить пакеты с дефолтами.
+   Скрипт спрашивает, сохранить ли конфигурацию в `/tmp/zapret2-backup-*.tar.gz`;
+   если бэкап выбран, после установки архив **восстанавливается** автоматически.
+   Без бэкапа удаляются все хвосты и остаются дефолты из пакета.
+
+Неинтерактивные примеры:
+
+```sh
+sh /tmp/zapret2-install.sh --yes                          # последняя версия, установка с сохранением конфига
+sh /tmp/zapret2-install.sh --yes --clean                  # чистая установка без бэкапа
+sh /tmp/zapret2-install.sh --yes --clean --backup         # чистая установка + бэкап и восстановление
+sh /tmp/zapret2-install.sh --version v1.0.8 --yes         # конкретный релиз
+sh /tmp/zapret2-install.sh v1.0.8 --clean --yes --backup
+```
+
+Алиасы: `--install` = обычная установка, `--update` = его алиас, `--clean` =
+чистая установка, `--no-backup` отключает бэкап.
+
+Ручная установка (если нужна без скрипта):
 
 ```sh
 . /etc/openwrt_release && echo "$DISTRIB_ARCH"
