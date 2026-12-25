@@ -263,7 +263,7 @@ step 'Selecting installation mode'
 if [ -z "$MODE" ]; then
 	if [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
 		menu_header 'Режим установки'
-		menu_item 1 'Установка Zapret2 (новая установка или обновление; настройки сохраняются)'
+		menu_item 1 'Установка / обновление Zapret2 (без очистки; текущие настройки не трогаются)'
 		menu_item 2 'Чистая переустановка Zapret2 (удаление хвостов)'
 		printf '\n'
 		printf '%b\n' "${YELLOW}[?]${NC} Выберите режим [1]: "
@@ -324,7 +324,7 @@ download_one "$BASE_URL/$LUCI_ASSET" "$LPKG" "$LUCI_ASSET" 2 2
 info 'all packages downloaded to router'
 
 # ---------------------------------------------------------------- backup
-step 'Saving configuration'
+step 'Configuration backup (clean install only)'
 if [ "$BACKUP" = yes ]; then
 	set --
 	for p in etc/config/zapret2 opt/zapret2/ipset; do
@@ -347,7 +347,7 @@ if [ "$BACKUP" = yes ]; then
 		warn 'nothing to back up'
 	fi
 else
-	info 'no backup requested'
+	info 'backup skipped (install mode does not touch existing configuration)'
 fi
 
 # ---------------------------------------------------------------- cleanup
