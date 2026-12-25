@@ -65,16 +65,16 @@ bar() {
 	[ "$_pct" -gt 100 ] 2>/dev/null && _pct=100
 	_filled=$(( _pct * _width / 100 ))
 	_empty=$(( _width - _filled ))
-	printf '\r  ['
+	printf '\r\033[K  ['
 	_i=0
 	while [ "$_i" -lt "$_filled" ]; do printf '#'; _i=$((_i + 1)); done
 	_i=0
 	while [ "$_i" -lt "$_empty" ]; do printf '-'; _i=$((_i + 1)); done
-	printf '] %3d%%  %s' "$_pct" "$_msg"
+	printf '] %3d%%  %s\033[K' "$_pct" "$_msg"
 	return 0
 }
 
-TOTAL=9
+TOTAL=8
 STEP=0
 STEP_TS=$(date +%s)
 step() {
@@ -328,6 +328,13 @@ if [ -z "$MODE" ]; then
 fi
 info "mode:    $MODE"
 
+# Clean reinstall has two extra stages (backup + restore).
+if [ "$MODE" = clean ]; then
+	TOTAL=10
+	bar $(( STEP * 100 / TOTAL )) 'Selecting installation mode'
+	printf '\n'
+fi
+
 if [ "$MODE" = clean ]; then
 	if [ "$BACKUP" = yes ]; then
 		info 'clean reinstall: configuration will be backed up and restored'
@@ -373,30 +380,32 @@ download_one "$BASE_URL/$LUCI_ASSET" "$LPKG" "$LUCI_ASSET" 2 2
 info 'all packages downloaded to router'
 
 # ---------------------------------------------------------------- backup
-step 'Configuration backup (clean install only)'
-if [ "$BACKUP" = yes ]; then
-	set --
-	for p in etc/config/zapret2 opt/zapret2/ipset; do
-		[ -e "/$p" ] && set -- "$@" "$p"
-	done
-	for f in /opt/zapret2/lua/fs-*.lua \
-	         /opt/zapret2/init.d/openwrt/custom.d/*.sh \
-	         /opt/zapret2/files/fake/*.bin; do
-		[ -f "$f" ] && set -- "$@" "${f#/}"
-	done
-	if [ "$#" -gt 0 ]; then
-		BACKUP_PATH="/tmp/zapret2-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
-		subbar 0 'creating configuration archive'
-		if tar -czf "$BACKUP_PATH" -C / "$@" 2>/dev/null; then
-			subbar 100 "backup: $BACKUP_PATH ($(fmt_size "$BACKUP_PATH"), $# paths)"
+if [ "$MODE" = clean ]; then
+	step 'Configuration backup'
+	if [ "$BACKUP" = yes ]; then
+		set --
+		for p in etc/config/zapret2 opt/zapret2/ipset; do
+			[ -e "/$p" ] && set -- "$@" "$p"
+		done
+		for f in /opt/zapret2/lua/fs-*.lua \
+		         /opt/zapret2/init.d/openwrt/custom.d/*.sh \
+		         /opt/zapret2/files/fake/*.bin; do
+			[ -f "$f" ] && set -- "$@" "${f#/}"
+		done
+		if [ "$#" -gt 0 ]; then
+			BACKUP_PATH="/tmp/zapret2-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+			subbar 0 'creating configuration archive'
+			if tar -czf "$BACKUP_PATH" -C / "$@" 2>/dev/null; then
+				subbar 100 "backup: $BACKUP_PATH ($(fmt_size "$BACKUP_PATH"), $# paths)"
+			else
+				fail 'cannot create backup archive'
+			fi
 		else
-			fail 'cannot create backup archive'
+			warn 'nothing to back up'
 		fi
 	else
-		warn 'nothing to back up'
+		info 'no backup: package defaults will be used'
 	fi
-else
-	info 'backup skipped (install mode does not touch existing configuration)'
 fi
 
 # ---------------------------------------------------------------- cleanup
@@ -429,21 +438,29 @@ fi
 step 'Installing packages'
 subbar 20 'installing from local files'
 if [ "$PKG" = apk ]; then
-	apk add --allow-untrusted --force-non-repository --force-reinstall \
-		--force-overwrite "$ZPKG" "$LPKG" >/dev/null
+	if ! apk add --allow-untrusted --force-non-repository --force-reinstall \
+		--force-overwrite "$ZPKG" "$LPKG" > "$TMP/install.log" 2>&1; then
+		cat "$TMP/install.log" >&2
+		fail 'apk install failed'
+	fi
 else
-	opkg install --force-reinstall "$ZPKG" "$LPKG" >/dev/null
+	if ! opkg install --force-reinstall "$ZPKG" "$LPKG" > "$TMP/install.log" 2>&1; then
+		cat "$TMP/install.log" >&2
+		fail 'opkg install failed'
+	fi
 fi
 subbar 100 'packages installed'
 
 # ---------------------------------------------------------------- restore
-step 'Restoring configuration'
-if [ "$MODE" = clean ] && [ -n "$BACKUP_PATH" ] && [ -f "$BACKUP_PATH" ]; then
-	subbar 20 'extracting saved files'
-	tar -xzf "$BACKUP_PATH" -C /
-	subbar 100 "restored from $BACKUP_PATH"
-else
-	info 'using package defaults'
+if [ "$MODE" = clean ]; then
+	step 'Restoring configuration'
+	if [ -n "$BACKUP_PATH" ] && [ -f "$BACKUP_PATH" ]; then
+		subbar 20 'extracting saved files'
+		tar -xzf "$BACKUP_PATH" -C /
+		subbar 100 "restored from $BACKUP_PATH"
+	else
+		info 'using package defaults'
+	fi
 fi
 
 # ---------------------------------------------------------------- activate

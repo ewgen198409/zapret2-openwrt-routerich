@@ -47,12 +47,12 @@ bar() {
 	_p=$1; _msg=$2; _w=28
 	_filled=$(( _p * _w / 100 ))
 	_empty=$(( _w - _filled ))
-	printf '\r  ['
+	printf '\r\033[K  ['
 	_i=0
 	while [ "$_i" -lt "$_filled" ]; do printf '#'; _i=$((_i + 1)); done
 	_i=0
 	while [ "$_i" -lt "$_empty" ]; do printf '-'; _i=$((_i + 1)); done
-	printf '] %3d%%  %s' "$_p" "$_msg"
+	printf '] %3d%%  %s\033[K' "$_p" "$_msg"
 	return 0
 }
 step() { STEP=$((STEP + 1)); bar $(( STEP * 100 / TOTAL )) "$1"; printf '\n'; }
