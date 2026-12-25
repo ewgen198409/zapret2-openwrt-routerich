@@ -130,6 +130,10 @@ sh /tmp/zapret2-install.sh v1.0.8 --clean --yes --backup
 Алиасы: `--install` = обычная установка, `--update` = его алиас, `--clean` =
 чистая установка, `--no-backup` отключает бэкап.
 
+Если GitHub API или `github.com` недоступны напрямую, скрипт автоматически
+пробует зеркала `gh-proxy.org`, `gh.llkk.cc`, `ghproxy.net`. Список можно
+переопределить: `GH_MIRRORS="my.proxy.example gh-proxy.org" sh /tmp/zapret2-install.sh`.
+
 Ручная установка (если нужна без скрипта):
 
 ```sh

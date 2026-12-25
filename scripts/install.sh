@@ -29,6 +29,8 @@ set -eu
 REPO='ewgen198409/zapret2-openwrt-routerich'
 RAW="https://raw.githubusercontent.com/$REPO/main/scripts/install.sh"
 API="https://api.github.com/repos/$REPO"
+GH_MIRRORS="${GH_MIRRORS:-gh-proxy.org gh.llkk.cc ghproxy.net}"
+LAST_SOURCE='direct'
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -121,6 +123,40 @@ fetch() {
 	fi
 }
 
+fetch_ok() {
+	_f="$1"; _kind="$2"
+	[ -s "$_f" ] || return 1
+	head -c 1024 "$_f" 2>/dev/null | grep -qiE '<(!doctype|html|head|body)' && return 1
+	if [ "$_kind" = api ]; then
+		head -c 512 "$_f" 2>/dev/null | grep -q '"message":' && return 1
+	fi
+	case "$_f" in
+		*.ipk) gzip -t "$_f" 2>/dev/null || return 1 ;;
+	esac
+	return 0
+}
+
+# Try direct GitHub first, then gh-proxy mirrors. Usable for both API and
+# release asset URLs. Override the mirror list with GH_MIRRORS="...".
+fetch_mirrored() {
+	_origin="$1"; _out="$2"; _kind="${3:-asset}"
+	rm -f "$_out"
+	if fetch "$_origin" "$_out" 2>/dev/null && fetch_ok "$_out" "$_kind"; then
+		LAST_SOURCE='direct'
+		return 0
+	fi
+	for _m in $GH_MIRRORS; do
+		_try="https://$_m/$_origin"
+		if fetch "$_try" "$_out" 2>/dev/null && fetch_ok "$_out" "$_kind"; then
+			LAST_SOURCE="$_m"
+			warn "used mirror: $_m"
+			return 0
+		fi
+	done
+	rm -f "$_out"
+	return 1
+}
+
 fmt_size() {
 	_b=$(wc -c < "$1" 2>/dev/null || echo 0)
 	if [ "$_b" -ge 1048576 ] 2>/dev/null; then
@@ -193,21 +229,34 @@ RELEASES_JSON="$TMP/releases.json"
 step 'Choosing release version'
 
 resolve_latest_tag() {
-	if fetch "$API/releases/latest" "$TMP/latest.json" 2>/dev/null; then
+	if fetch_mirrored "$API/releases/latest" "$TMP/latest.json" api; then
 		sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/latest.json" | head -1
 		return 0
 	fi
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/"$REPO"/releases/latest 2>/dev/null |
-			sed 's#.*/tag/##'
+		_u="https://github.com/$REPO/releases/latest"
+		for _m in '' $GH_MIRRORS; do
+			[ -z "$_m" ] || _u="https://$_m/$_u"
+			_t=$(curl -fsSL -o /dev/null -w '%{url_effective}' "$_u" 2>/dev/null |
+				sed 's#.*/tag/##')
+			case "$_t" in
+				v*|*[0-9]*)
+					LAST_SOURCE="${_m:-direct}"
+					[ -z "$_m" ] || warn "used mirror: $_m"
+					printf '%s' "$_t"
+					return 0
+					;;
+			esac
+			[ -z "$_m" ] || _u="https://github.com/$REPO/releases/latest"
+		done
 	fi
 	return 0
 }
 
 LATEST_TAG=''
 if [ -z "$VERSION" ] && [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
-	subbar 0 'fetching release list from GitHub'
-	if fetch "$API/releases?per_page=5" "$RELEASES_JSON" 2>/dev/null; then
+	subbar 0 'fetching release list (GitHub + mirrors)'
+	if fetch_mirrored "$API/releases?per_page=5" "$RELEASES_JSON" api; then
 		awk '
 			/"tag_name":/ {
 				s = $0
@@ -216,7 +265,7 @@ if [ -z "$VERSION" ] && [ -t 0 ] && [ "$CONFIRM" -eq 0 ]; then
 				if (s != "" && !seen[s]++) print s
 			}' "$RELEASES_JSON" > "$TMP/tags.txt"
 	fi
-	subbar 100 'release list received'
+	subbar 100 "release list received from $LAST_SOURCE"
 	if [ -s "$TMP/tags.txt" ]; then
 		LATEST_TAG=$(head -1 "$TMP/tags.txt")
 		menu_header 'Выбор версии Zapret2'
@@ -311,12 +360,12 @@ LPKG="$TMP/$LUCI_ASSET"
 download_one() {
 	_url="$1"; _out="$2"; _label="$3"; _idx="$4"; _total="$5"
 	subbar 0 "[$_idx/$_total] GET $_label"
-	if ! fetch "$_url" "$_out"; then
+	if ! fetch_mirrored "$_url" "$_out" asset; then
 		subbar 0 "[$_idx/$_total] GET $_label — FAILED"
-		fail "download failed: $_url (check tag $VERSION and assets for $ARCH)"
+		fail "download failed: $_url (checked direct + mirrors; tag $VERSION, arch $ARCH)"
 	fi
-	[ -s "$_out" ] || fail "empty download: $_label"
-	subbar 100 "[$_idx/$_total] $_label  ($(fmt_size "$_out"))"
+	_source="$LAST_SOURCE"
+	subbar 100 "[$_idx/$_total] $_label  ($(fmt_size "$_out"), $_source)"
 }
 
 download_one "$BASE_URL/$ZAPRET_ASSET" "$ZPKG" "$ZAPRET_ASSET" 1 2
