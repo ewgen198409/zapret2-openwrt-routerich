@@ -155,6 +155,9 @@ jobs:
           sh -n scripts/uninstall.sh
           bash -n .github/prune-runs.sh
 
+      - name: Test Flowseal parser
+        run: node .github/test-flowseal.js
+
       - name: Smoke test UCI generator
         run: bash .github/test-uci2config.sh
 

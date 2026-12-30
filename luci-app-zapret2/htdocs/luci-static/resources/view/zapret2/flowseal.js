@@ -154,19 +154,25 @@ function processBatTokens(tokens, log) {
 		}
 		if (/^--wf-tcp|^--wf-udp|^--new$/.test(t))
 			return;
-		var replaced = t.replace(/blob=([A-Za-z0-9_]+)/g, function(_m, alias) {
-			var bare = alias.replace(/^blob_/, '');
-			var file = BLOB_ALIASES[alias] || BLOB_ALIASES[bare] || bare;
-			if (isBuiltinBlob(file)) {
-				log('built-in blob: ' + file + ' (no download)');
-				if (file === 'cloned_tls' && /^--lua-desync=tls_client_hello_clone\b/.test(t))
-					return 'blob=cloned_tls:fallback=fake_default_tls';
-				return 'blob=' + file;
-			}
-			if (!/\.bin$/i.test(file)) file += '.bin';
-			opt.blobs[file] = true;
-			return 'blob=' + blobSectionName(file);
-		});
+		var isClone = /^--lua-desync=tls_client_hello_clone\b/.test(t);
+		var replaced = t.replace(/\b(blob|pattern|seqovl_pattern|fallback)=([A-Za-z0-9_]+)/g,
+			function(_m, key, alias) {
+				var bare = alias.replace(/^blob_/, '');
+				var file = BLOB_ALIASES[alias] || BLOB_ALIASES[bare] || bare;
+				// For tls_client_hello_clone, blob= names the output variable, not a file.
+				if (isClone && key === 'blob') {
+					return (file === 'cloned_tls') ? 'blob=cloned_tls' : _m;
+				}
+				if (isBuiltinBlob(file)) {
+					log('built-in blob: ' + file + ' (no download)');
+					if (file === 'cloned_tls' && isClone && key === 'fallback')
+						return 'fallback=fake_default_tls';
+					return key + '=' + file;
+				}
+				if (!/\.bin$/i.test(file)) file += '.bin';
+				opt.blobs[file] = true;
+				return key + '=' + blobSectionName(file);
+			});
 		// Normalize remaining references such as seqovl_pattern=blob_<name>.
 		replaced = replaced.replace(/\bblob_([A-Za-z0-9_]+)\b/g, '$1');
 		opt.script.push(replaced);
