@@ -33,7 +33,7 @@ config zapret2 'main'
 	option autohostlist_udp_in '1'
 	option autohostlist_udp_out '4'
 	option openwrt_lan 'lan'
-	option openwrt_wan4 'TelegramAWG wan'
+	option openwrt_wan4 'wan'
 
 config list 'list_hosts_auto'
 	option path '/opt/zapret2/ipset/zapret_hosts_auto.txt'
