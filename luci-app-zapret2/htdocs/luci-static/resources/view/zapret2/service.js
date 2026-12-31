@@ -835,6 +835,28 @@ return baseclass.extend({
 		var s, o;
 		var processCount = main.getProcessCount();
 		var qnumInfo = main.getQnumInfo();
+		function youtubeWsScript(mode) {
+			var actions;
+			switch (mode) {
+			case 'ws-disorder':
+				actions = '--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero';
+				break;
+			case 'ws-disorder2':
+				actions = '--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero';
+				break;
+			case 'ws-fake':
+				actions = '--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5\n' +
+					'--lua-desync=multidisorder:pos=1,midsld:ip_id=zero';
+				break;
+			default:
+				return null;
+			}
+			return '--hostlist-domains=googlevideo.com\n' +
+				'--payload=all\n' +
+				'--lua-desync=wssize_first_retry --lua-desync=wssize_fixer:wsize=1:scale=1\n' +
+				'--payload=tls_client_hello\n' +
+				actions;
+		}
 		s = map.section(form.GridSection, 'strategy', _('Settings'));
 		s.tabName = _('Zapret2');
 		s.addremove = true;
@@ -866,10 +888,110 @@ return baseclass.extend({
 
 			return saveTasks
 				.then(L.bind(this.handleModalCancel, this, modalMap, ev, true))
-				.catch(function() {
+				.catch(function(error) {
 					delete modalActiveMap.__zapret2PendingStrategyRename;
-				});
+					ui.addNotification(null, E('p', {},
+						(error && error.message) ? error.message : _('Save error')), 'error');
+				})
+				.then(function() {
+					delete this.map.__zapret2NewStrategy;
+				}.bind(this));
 		};
+		// Show YouTube WS mode only while the strategy references googlevideo.com.
+		// Show the googlevideo preset checkbox only when creating a new strategy
+		// and no existing strategy already targets --hostlist-domains=googlevideo.com.
+		function syncYoutubeWsFields(root) {
+			if (!root || !root.querySelectorAll) return;
+			var fields = root.querySelectorAll('.cbi-value[data-name="youtube_ws_mode"]');
+			for (var i = 0; i < fields.length; i++) {
+				var modal = fields[i].closest('.modal');
+				var input = modal && modal.querySelector('.cbi-value[data-name="script"] textarea');
+				if (!input) continue;
+				fields[i].style.display =
+					String(input.value).indexOf('googlevideo.com') !== -1 ? '' : 'none';
+			}
+			var hasGooglevideoStrategy = false;
+			var strategies = uci.sections('zapret2', 'strategy') || [];
+			for (var s = 0; s < strategies.length; s++) {
+				var scriptText = strategies[s].script || '';
+				if (L.toArray(scriptText).join('\n').indexOf('--hostlist-domains=googlevideo.com') !== -1) {
+					hasGooglevideoStrategy = true;
+					break;
+				}
+			}
+			var presetFields = root.querySelectorAll('.cbi-value[data-name="_googlevideo_preset"]');
+			for (var j = 0; j < presetFields.length; j++) {
+				var fieldRef = presetFields[j].getAttribute('data-field') || '';
+				var sectionId = fieldRef.split('.')[2];
+				var isNew = !!(map.__zapret2NewStrategy && sectionId === map.__zapret2NewStrategy);
+				presetFields[j].style.display =
+					(isNew && !hasGooglevideoStrategy) ? '' : 'none';
+			}
+		}
+		document.addEventListener('input', function(ev) {
+			if (!ev.target.matches ||
+			    !ev.target.matches('.modal .cbi-value[data-name="script"] textarea'))
+				return;
+			syncYoutubeWsFields(ev.target.closest('.modal'));
+		});
+		new MutationObserver(function(records) {
+			for (var i = 0; i < records.length; i++) {
+				var added = records[i].addedNodes;
+				for (var j = 0; j < added.length; j++) {
+					var el = added[j];
+					if (!el || el.nodeType !== 1 || !el.closest) continue;
+					var modal = el.closest('.modal');
+					if (modal) syncYoutubeWsFields(modal);
+				}
+			}
+		}).observe(document.body, { childList: true, subtree: true });
+
+		function applyGooglevideoPreset(flag) {
+			var modal = flag && flag.closest ? flag.closest('.modal') : null;
+			if (!modal || !flag.checked) return;
+			var nameField = modal.querySelector('.cbi-value[data-name="_name"]');
+			var nameParts = nameField && nameField.getAttribute('data-field')
+				? nameField.getAttribute('data-field').split('.') : [];
+			var sectionId = nameParts.length > 2 ? nameParts[2] : null;
+			var existingGooglevideo = uci.get('zapret2', 'GooglevideoWS');
+			if (existingGooglevideo && sectionId !== 'GooglevideoWS') {
+				if (!modal.__zapret2GooglevideoWarned) {
+					modal.__zapret2GooglevideoWarned = true;
+					ui.addNotification(null, E('p', {},
+						_('Strategy "GooglevideoWS" already exists. Remove it before enabling this option on another strategy.')),
+						'error');
+				}
+				return;
+			}
+			var nameInput = nameField && nameField.querySelector('input[type="text"]');
+			if (nameInput) nameInput.value = 'GooglevideoWS';
+			var scriptInput = modal.querySelector('.cbi-value[data-name="script"] textarea');
+			var modeSelect = modal.querySelector('.cbi-value[data-name="youtube_ws_mode"] select');
+			var generated = youtubeWsScript(modeSelect ? modeSelect.value : 'disabled');
+			if (generated) {
+				if (scriptInput) {
+					scriptInput.value = generated;
+					scriptInput.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+			} else if (scriptInput &&
+			           scriptInput.value.indexOf('--hostlist-domains=googlevideo.com') === -1) {
+				scriptInput.value = (scriptInput.value ? scriptInput.value + '\n' : '') +
+					'--hostlist-domains=googlevideo.com';
+				scriptInput.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			syncYoutubeWsFields(modal);
+		}
+		document.addEventListener('change', function(ev) {
+			if (!ev.target.matches) return;
+			if (ev.target.matches('.modal .cbi-value[data-name="_googlevideo_preset"] input[type="checkbox"]')) {
+				applyGooglevideoPreset(ev.target);
+			} else if (ev.target.matches('.modal .cbi-value[data-name="youtube_ws_mode"] select')) {
+				var modal = ev.target.closest('.modal');
+				var flag = modal && modal.querySelector('.cbi-value[data-name="_googlevideo_preset"] input[type="checkbox"]');
+				if (flag && flag.checked) applyGooglevideoPreset(flag);
+			}
+		});
+
 		var originalRender = s.render;
 		s.render = function() {
 			var self = this;
@@ -938,7 +1060,7 @@ return baseclass.extend({
 			}, _('Lua'));
 			luaBtn.style.marginLeft = '10px';
 			el.appendChild(luaBtn);
-			var tools = E('div', { 'style': 'display:flex; gap:6px; margin-left:auto;' });
+			var tools = E('div', { 'class': 'zapret2-strategy-tools', 'style': 'display:flex; gap:6px; margin-left:auto;' });
 			var flowsealBtn = E('button', {
 				'class': 'btn cbi-button cbi-button-action',
 				'style': 'margin-left: 10px;',
@@ -989,6 +1111,7 @@ return baseclass.extend({
 				ui.addNotification(null, E('p', result), 'error');
 				return Promise.resolve();
 			}
+			this.map.__zapret2NewStrategy = name.trim();
 			return Promise.resolve(form.GridSection.prototype.handleAdd.apply(this, [ev, name.trim()])).then(function() {
 				return updateStrategyStatus();
 			});
@@ -1146,6 +1269,35 @@ return baseclass.extend({
 		o.value('xmpp', 'XMPP');
 		o.value('mtproto', 'MTProto');
 		o.rmempty = true;
+		o = s.option(form.ListValue, 'youtube_ws_mode', _('YouTube WS mode'),
+			_('For googlevideo.com strategies: replaces NFQWS Options with the generated GooglevideoWS profile'));
+		o.value('disabled', _('Disabled'));
+		o.value('ws-disorder', 'ws-disorder');
+		o.value('ws-disorder2', 'ws-disorder2');
+		o.value('ws-fake', 'ws-fake');
+		o.default = 'disabled';
+		o.rmempty = false;
+		o.modalonly = true;
+		o = s.option(form.Flag, '_googlevideo_preset', _('Стратегия для googlevideo'),
+			_('Rename strategy to GooglevideoWS and add --hostlist-domains=googlevideo.com'));
+		o.rmempty = true;
+		o.modalonly = true;
+		o.default = '0';
+		o.enabled = '1';
+		o.disabled = '0';
+		o.cfgvalue = function(section_id) {
+			var script = uci.get('zapret2', section_id, 'script') || '';
+			return (section_id === 'GooglevideoWS' &&
+				String(script).indexOf('--hostlist-domains=googlevideo.com') !== -1)
+				? '1' : '0';
+		};
+		o.write = function(section_id, value) {
+			// UI-only flag: never written to UCI, consumed by script.write below.
+			var enabled = (value === '1' || value === true || value === 'true');
+			this.map.__zapret2GooglevideoFlag = enabled;
+			this.map.__zapret2GooglevideoRename = enabled &&
+				section_id !== 'GooglevideoWS' && !uci.get('zapret2', 'GooglevideoWS');
+		};
 		o = s.option(form.DummyValue, '_lists', _('Lists'));
 		o.modalonly = false;
 		o.textvalue = function(section_id) {
@@ -1167,7 +1319,19 @@ return baseclass.extend({
 				parts.push('ipset: ' + shortNames(ipsets, /^ipset_/).join(', '));
 			if (ipsetsExclude.length > 0)
 				parts.push('ipset exclude: ' + shortNames(ipsetsExclude, /^ipset_/).join(', '));
-			return parts.length > 0 ? parts.join('\n') : '-';
+			var cell = E('div', { 'style': 'white-space: pre-line;' },
+				parts.length > 0 ? parts.join('\n') : '-');
+			var wsMode = uci.get('zapret2', section_id, 'youtube_ws_mode');
+			if (wsMode && wsMode !== 'disabled') {
+				var wsOff = (section_id === 'GooglevideoWS' &&
+					String(uci.get('zapret2', section_id, 'enabled')) === '0');
+				cell.appendChild(E('div', { 'style': 'margin-top: 3px;' },
+					E('span', {
+						'class': 'label',
+						'style': wsOff ? 'background:#777;color:#fff;' : 'background:#4a8f1f;color:#fff;'
+					}, 'ws: ' + wsMode + (wsOff ? ' (off)' : ''))));
+			}
+			return cell;
 		};
 
 		o = s.option(form.MultiValue, 'hostlist', _('Host lists'),
@@ -1271,5 +1435,26 @@ return baseclass.extend({
 		o.monospace = true;
 		o.rmempty = true;
 		o.modalonly = true;
+		// youtube_ws_mode is written before script; let it replace the script on save.
+		var writeScript = o.write;
+		o.write = function(section_id, value) {
+			var config = this.uciconfig || this.section.uciconfig || this.map.config;
+			var mode = this.map.data.get(config, section_id, 'youtube_ws_mode');
+			var preset = !!this.map.__zapret2GooglevideoFlag;
+			var generated = youtubeWsScript(mode);
+			if (generated || preset) {
+				var finalValue = generated || String(value || '');
+				if (!generated && preset &&
+				    finalValue.indexOf('--hostlist-domains=googlevideo.com') === -1)
+					finalValue = (finalValue ? finalValue + '\n' : '') +
+						'--hostlist-domains=googlevideo.com';
+				if (preset && this.map.__zapret2GooglevideoRename)
+					this.map.__zapret2PendingStrategyRename = {
+						config: config, oldName: section_id, newName: 'GooglevideoWS'
+					};
+				return writeScript.call(this, section_id, finalValue);
+			}
+			return writeScript.apply(this, arguments);
+		};
 	}
 });

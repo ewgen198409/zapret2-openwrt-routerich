@@ -246,12 +246,70 @@ _process_blob() {
 
 STRATEGY_NUM=0
 
+# YouTube WS (GooglevideoWS): generated from the youtube_ws_mode option of any
+# strategy (set in the LuCI strategy edit modal or by the Flowseal importer).
+YOUTUBE_WS_MODE=''
+YOUTUBE_WS_EMITTED=0
+_scan_youtube_ws() {
+    local section="$1" mode enabled
+    [ -z "$YOUTUBE_WS_MODE" ] || return
+    config_get mode "$section" youtube_ws_mode ""
+    case "$mode" in
+        ws-disorder|ws-disorder2|ws-fake)
+            # The dedicated GooglevideoWS section respects its Enabled toggle;
+            # other carrier strategies may hold the WS mode independently.
+            if [ "$section" = "GooglevideoWS" ]; then
+                config_get_bool enabled "$section" enabled 1
+                [ "$enabled" = "0" ] && return
+            fi
+            YOUTUBE_WS_MODE="$mode"
+            ;;
+    esac
+}
+config_foreach _scan_youtube_ws strategy
+
+_youtube_ws_actions() {
+    case "$1" in
+        ws-disorder)
+            printf '%s' '--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero'
+            ;;
+        ws-disorder2)
+            printf '%s' '--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero'
+            ;;
+        ws-fake)
+            printf '%s\n' \
+                '--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5' \
+                '--lua-desync=multidisorder:pos=1,midsld:ip_id=zero'
+            ;;
+    esac
+}
+
+_youtube_ws_script() {
+    printf '%s\n' \
+        '--hostlist-domains=googlevideo.com' \
+        '--payload=all' \
+        '--lua-desync=wssize_first_retry --lua-desync=wssize_fixer:wsize=1:scale=1' \
+        '--payload=tls_client_hello' \
+        "$(_youtube_ws_actions "$1")"
+}
+
+_emit_youtube_ws_profile() {
+    local script
+    script="$(_youtube_ws_script "$1" | tr '\n' ' ' | sed 's/[[:space:]]\+/ /g; s/^ *//; s/ *$//')"
+    [ "$STRATEGY_NUM" -gt 0 ] && NFQWS2_OPT="$NFQWS2_OPT --new"
+    NFQWS2_OPT="$NFQWS2_OPT --name=GooglevideoWS --filter-tcp=443 $script"
+    STRATEGY_NUM=$((STRATEGY_NUM + 1))
+    YOUTUBE_WS_EMITTED=1
+}
+
 _process_strategy() {
     local section="$1"
     local enabled port script
     local filter_opts="" hostlist_opts="" exclude_opts="" autohostlist_opts=""
 
     config_get_bool enabled "$section" enabled 1
+    # Generated YouTube WS profile replaces the UCI section independently of enabled.
+    [ "$section" = "GooglevideoWS" ] && [ -n "$YOUTUBE_WS_MODE" ] && return
     [ "$enabled" = "0" ] && return
 
     config_get port "$section" port "443"
@@ -497,9 +555,16 @@ _process_strategy() {
     STRATEGY_NUM=$((STRATEGY_NUM + 1))
 }
 
-# Process luascripts and blobs
+# Process luascripts and blobs (global options must precede any --name block)
 config_foreach _process_luascript luascript
 config_foreach _process_blob blob
+
+# Generated YouTube WS globals and profile go first, before other UCI strategies.
+if [ -n "$YOUTUBE_WS_MODE" ]; then
+    NFQWS2_OPT="$NFQWS2_OPT --ipcache-hostname=1"
+    [ "$YOUTUBE_WS_MODE" = "ws-fake" ] && NFQWS2_OPT="$NFQWS2_OPT --blob=gz:0x00000000"
+    _emit_youtube_ws_profile "$YOUTUBE_WS_MODE"
+fi
 
 # Process strategies
 config_foreach _process_strategy strategy

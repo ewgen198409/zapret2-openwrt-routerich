@@ -202,23 +202,22 @@ jobs:
           body: |
             ### zapret2 ${{ needs.meta.outputs.tag }} — Routerich edition
 
-            Packages for OpenWrt with the full Routerich LuCI interface and
-            Routerich-style UCI management. Built from the sources in this repo.
+            Пакеты для OpenWrt с интерфейсом LuCI и конфигурацией от основного роутера Routerich.
 
-            Supported architectures: `aarch64_cortex-a53`, `x86_64`, `mipsel_24kc`.
+            **В этом выпуске:**
+            - Поддержка YouTube WS из Flowseal: режимы `ws-disorder`, `ws-disorder2`, `ws-fake` (точные профили автора, включая `--ipcache-hostname=1` и `--blob=gz:0x00000000` для `ws-fake`).
+            - Выбор режима в окне стратегии `GooglevideoWS`: при включении скрипт заменяется сгенерированным профилем, галочка «Стратегия для googlevideo» помогает создать такую стратегию; выключение `Enabled` полностью отключает профиль.
+            - Импорт Flowseal: выбор YouTube WS, пропуск `%YoutubeWSProfile%` / `%YoutubeWSOptions%`, исправление разрешения псевдонимов блобов в `seqovl_pattern`, `pattern`, `fallback`.
+            - Адаптация таблицы стратегий для узких окон, бейдж активного WS-режима, универсальные установщик/удаление с зеркалами GitHub.
 
-            Check your architecture:
+            Архитектуры: `aarch64_cortex-a53`, `x86_64`, `mipsel_24kc`. Проверить архитектуру:
             ```
             . /etc/openwrt_release && echo "$DISTRIB_ARCH"
             ```
 
-            Install `zapret2_<arch>.ipk` (or `.apk`) plus the noarch
-            `luci-app-zapret2` package. On apk systems without our signature,
-            use `apk add --allow-untrusted`.
+            Установка: скачайте `zapret2_<arch>.ipk` (или `.apk`) и `luci-app-zapret2` (noarch), либо используйте однострочник из README. На системах с `apk` без нашей подписи: `apk add --allow-untrusted`.
 
-            The strategy finder works on all three architectures with every mode
-            (builtin, service presets, tcp16, custom domains, test strategy).
-            The payload generator tab is hidden everywhere: no open-source helper exists.
+            Поиск стратегий работает на всех трёх архитектурах во всех режимах (builtin, пресеты сервисов, tcp16, свои домены, тест стратегии). Вкладка генерации полезной нагрузки скрыта: открытого аналога нет.
           files: |
             packages/*.ipk
             packages/*.apk
