@@ -443,17 +443,7 @@ function applyStrategies(files, map, log, wsMode) {
 			log('registered blob ' + b.section);
 		});
 
-		if (wsMode && wsMode !== 'disabled') {
-			for (var i = 0; i < all.length; i++) {
-				var joined = (all[i].script || []).join('\n');
-				if (joined.indexOf('googlevideo.com') !== -1 ||
-				    /^(Googlevideo|YVideo)/i.test(all[i].name || '')) {
-					all[i].youtube_ws_mode = wsMode;
-					log('YouTube WS mode for ' + all[i].name + ': ' + wsMode);
-					break;
-				}
-			}
-		}
+		prepareYouTubeWs(all, wsMode, log);
 
 		(uci.sections('zapret2', 'strategy') || []).forEach(function(sec) {
 			uci.remove('zapret2', sec['.name']);
@@ -479,6 +469,63 @@ function applyStrategies(files, map, log, wsMode) {
 		document.dispatchEvent(new Event('zapret2-strategies-changed'));
 		log('applied ' + all.length + ' strategies successfully');
 	});
+}
+
+function prepareYouTubeWs(strategies, mode, log) {
+	log = log || function() {};
+	if (!mode || mode === 'disabled')
+		return strategies;
+	var candidate = -1;
+	for (var i = 0; i < strategies.length; i++) {
+		var script = Array.isArray(strategies[i].script)
+			? strategies[i].script.join('\n')
+			: String(strategies[i].script || '');
+		if (script.indexOf('googlevideo.com') !== -1) {
+			candidate = i;
+			break;
+		}
+	}
+	// Older Flowseal variants may not spell out the hostlist in the strategy.
+	if (candidate < 0) {
+		for (var j = 0; j < strategies.length; j++) {
+			if (/^(Googlevideo|YVideo)/i.test(strategies[j].name || '')) {
+				candidate = j;
+				break;
+			}
+		}
+	}
+	if (candidate >= 0) {
+		strategies[candidate].youtube_ws_mode = mode;
+		// The selected Flowseal mode is authoritative. The UCI generator
+		// replaces this script with the generated GooglevideoWS profile.
+		strategies[candidate].name = 'GooglevideoWS';
+		strategies[candidate].script = youtubeWsScript(mode);
+		log('YouTube WS mode for GooglevideoWS: ' + mode);
+	}
+	return strategies;
+}
+
+function youtubeWsScript(mode) {
+	var actions;
+	switch (mode) {
+	case 'ws-disorder':
+		actions = '--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero';
+		break;
+	case 'ws-disorder2':
+		actions = '--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero';
+		break;
+	case 'ws-fake':
+		actions = '--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5\n' +
+			'--lua-desync=multidisorder:pos=1,midsld:ip_id=zero';
+		break;
+	default:
+		return null;
+	}
+	return '--hostlist-domains=googlevideo.com\n' +
+		'--payload=all\n' +
+		'--lua-desync=wssize_first_retry --lua-desync=wssize_fixer:wsize=1:scale=1\n' +
+		'--payload=tls_client_hello\n' +
+		actions;
 }
 
 function openFlowsealModal(map) {
@@ -551,7 +598,8 @@ function openFlowsealModal(map) {
 
 var Flowseal = {
 	openFlowsealModal: openFlowsealModal,
-	parseBat: parseBat
+	parseBat: parseBat,
+	prepareYouTubeWs: prepareYouTubeWs
 };
 
 return baseclass.extend(Flowseal);
