@@ -653,169 +653,6 @@ function renderLuaModal(map) {
 		])
 	], 'cbi-modal');
 }
-function renderSettingsSection() {
-	var G = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 32px; width: 100%;';
-
-	function cb(id, label, uciKey, checked) {
-		var textSpan = E('span');
-		textSpan.innerHTML = ' ' + label;
-		return E('label', { 'class': 'bc2-checkbox' }, [
-			E('input', {
-				'type': 'checkbox',
-				'id': id,
-				'checked': checked ? 'checked' : null,
-				'change': function() {
-					uci.set('zapret2', 'main', uciKey, this.checked ? '1' : '0');
-				}
-			}),
-			textSpan
-		]);
-	}
-
-	function sel(id, uciKey, defaultVal, options) {
-		var currentVal = uci.get('zapret2', 'main', uciKey) || defaultVal;
-		var selectEl = E('select', {
-			'class': 'cbi-input-select',
-			'id': id,
-			'change': function() {
-				uci.set('zapret2', 'main', uciKey, this.value);
-			}
-		});
-		options.forEach(function(opt) {
-			selectEl.appendChild(E('option', {
-				'value': opt[0],
-				'selected': (opt[0] === currentVal) ? 'selected' : null
-			}, opt[1]));
-		});
-		return selectEl;
-	}
-
-	function inp(id, uciKey, defaultVal, validateFn) {
-		return E('input', {
-			'type': 'text',
-			'class': 'cbi-input-text',
-			'id': id,
-			'value': uci.get('zapret2', 'main', uciKey) || defaultVal,
-			'placeholder': defaultVal,
-			'change': function() {
-				if (validateFn) {
-					if (validateFn(this.value)) {
-						this.classList.remove('cbi-input-invalid');
-						uci.set('zapret2', 'main', uciKey, this.value);
-					} else {
-						this.classList.add('cbi-input-invalid');
-					}
-				} else {
-					uci.set('zapret2', 'main', uciKey, this.value);
-				}
-			}
-		});
-	}
-
-	function networkDropdown(id, uciKey) {
-		var current = (uci.get('zapret2', 'main', uciKey) || '').trim();
-		var selected = current ? current.split(/\s+/) : [];
-		var choices = {};
-
-		uci.sections('network', 'interface', function(section) {
-			var name = section['.name'];
-			if (!name || name === 'loopback')
-				return;
-
-			choices[name] = name;
-		});
-
-		selected.forEach(function(name) {
-			if (!choices[name])
-				choices[name] = name;
-		});
-
-		var dropdown = new ui.Dropdown(selected, choices, {
-			id: id,
-			multiple: true,
-			optional: true,
-			sort: true,
-			create: false,
-			display_items: 3,
-			dropdown_items: 8,
-			select_placeholder: E('em', _('unspecified'))
-		}).render();
-
-		dropdown.addEventListener('cbi-dropdown-change', function(ev) {
-			var values = ev.detail.instance.getValue();
-			uci.set('zapret2', 'main', uciKey, L.toArray(values).join(' '));
-		});
-
-		return dropdown;
-	}
-
-	function field(label, inputEl) {
-		return E('div', { 'style': 'display: flex; align-items: center; gap: 8px;' }, [
-			E('span', { 'style': 'width: 180px; min-width: 180px; flex-shrink: 0;' }, label),
-			E('div', { 'style': 'flex: 1;' }, inputEl)
-		]);
-	}
-
-	function header(text) {
-		return E('div', { 'style': 'font-weight: bold; font-size: 90%; padding: 8px 0 2px; grid-column: 1 / -1;' }, text);
-	}
-
-	var ipv6Enabled = uci.get('zapret2', 'main', 'enable_ipv6') === '1';
-	var enableIpv6Setting = cb('setting_enable_ipv6', _('Enable IPv6'), 'enable_ipv6', ipv6Enabled);
-	var wan6Field = field(_('WAN6 Networks') + ': ', networkDropdown('setting_openwrt_wan6', 'openwrt_wan6'));
-	wan6Field.style.display = ipv6Enabled ? 'flex' : 'none';
-	enableIpv6Setting.querySelector('input').addEventListener('change', function() {
-		wan6Field.style.display = this.checked ? 'flex' : 'none';
-	});
-
-	var grid = E('div', { 'style': G }, [
-
-		// General
-		header(_('General')),
-		cb('setting_debug', _('Debug Mode'), 'debug',
-			uci.get('zapret2', 'main', 'debug') === '1'),
-		cb('setting_postnat', _('POSTNAT'), 'postnat',
-			uci.get('zapret2', 'main', 'postnat') !== '0'),
-		enableIpv6Setting,
-		cb('setting_filter_ttl_expired_icmp', _('Filter TTL Expired ICMP'), 'filter_ttl_expired_icmp',
-			uci.get('zapret2', 'main', 'filter_ttl_expired_icmp') !== '0'),
-		field(_('Flow Offloading') + ': ', sel('setting_flowoffload', 'flowoffload', 'donttouch', [
-			['donttouch', _('Don\'t touch')], ['none', _('Disabled')],
-			['software', _('Software')], ['hardware', _('Hardware')]
-		])),
-		field(_('LAN Networks') + ': ', networkDropdown('setting_openwrt_lan', 'openwrt_lan')),
-		field(_('WAN4 Networks') + ': ', networkDropdown('setting_openwrt_wan4', 'openwrt_wan4')),
-		wan6Field,
-
-		// Marks
-		header(_('Marks')),
-		field(_('Desync Mark') + ': ', inp('setting_desync_mark', 'desync_mark', '0x40000000', isValidHexMark)),
-		field(_('Desync Mark Postnat') + ': ', inp('setting_desync_mark_postnat', 'desync_mark_postnat', '0x20000000', isValidHexMark)),
-		field(_('Filter Mark') + ': ', inp('setting_filter_mark', 'filter_mark', '', function(v) { return !v || isValidHexMark(v); })),
-
-		// Ports
-		header(_('Ports')),
-		field(_('TCP Ports') + ': ', inp('setting_nfqws_ports_tcp', 'nfqws_ports_tcp', '80,443')),
-		field(_('UDP Ports') + ': ', inp('setting_nfqws_ports_udp', 'nfqws_ports_udp', '443')),
-		field(_('TCP Ports Without Outgoing Limit') + ': ', inp('setting_nfqws_ports_tcp_keepalive', 'nfqws_ports_tcp_keepalive', '')),
-		field(_('UDP Ports Without Outgoing Limit') + ': ', inp('setting_nfqws_ports_udp_keepalive', 'nfqws_ports_udp_keepalive', '')),
-
-		// NFQWS
-		header(_('NFQWS')),
-		field(_('Outgoing Packet Limit') + ': ', inp('setting_nfqws_tcp_pkt_out', 'nfqws_tcp_pkt_out', '25')),
-		field(_('Incoming Packet Limit') + ': ', inp('setting_nfqws_tcp_pkt_in', 'nfqws_tcp_pkt_in', '5')),
-		field(_('Lua GC Interval') + ': ', inp('setting_lua_gc', 'lua_gc', '600')),
-		field(_('Connection Tracking Timeouts') + ': ', inp('setting_ctrack_timeouts', 'ctrack_timeouts', '60:300:60:60'))
-	]);
-
-	var container = E('div', { 'class': 'cbi-section', 'style': 'margin-top: 2em;' }, [
-		E('h3', {}, _('Settings')),
-		grid,
-		E('div', { 'style': 'margin-top: 1em;' })
-	]);
-
-	return container;
-}
 return baseclass.extend({
 	showBlobsModal: renderBlobsModal,
 	renderServiceControls: function(initStatus) {
@@ -830,13 +667,151 @@ return baseclass.extend({
 		checkConfigError(false, false);
 		return panel;
 	},
+	createSettingsTab: function(map) {
+		main.injectStyles();
+		var s = map.section(form.NamedSection, 'main', 'main', _('Settings'));
+
+		function flag(option, title, def, desc) {
+			var o = s.option(form.Flag, option, title, desc);
+			o.default = def;
+			o.rmempty = false;
+			return o;
+		}
+
+		function value(option, title, def, desc) {
+			var o = s.option(form.Value, option, title, desc);
+			o.default = def;
+			o.rmempty = false;
+			return o;
+		}
+
+		function networkList(option, title, desc) {
+			var o = s.option(form.MultiValue, option, title, desc);
+			o.optional = true;
+			o.rmempty = true;
+			o.display_size = 3;
+			o.dropdown_size = 8;
+			var known = {};
+			uci.sections('network', 'interface', function(iface) {
+				if (iface['.name'] && iface['.name'] !== 'loopback') {
+					known[iface['.name']] = true;
+					o.value(iface['.name'], iface['.name']);
+				}
+			});
+			L.toArray(uci.get('zapret2', 'main', option)).forEach(function(name) {
+				if (name && !known[name])
+					o.value(name, name);
+			});
+			var pairs = (o.keylist || []).map(function(k, i) {
+				return [k, o.vallist[i]];
+			});
+			pairs.sort(function(a, b) {
+				return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0);
+			});
+			o.keylist = pairs.map(function(p) { return p[0]; });
+			o.vallist = pairs.map(function(p) { return p[1]; });
+			o.formvalue = function(section_id) {
+				var el = this.getUIElement(section_id);
+				return el ? L.toArray(el.getValue()).join(' ') : null;
+			};
+			return o;
+		}
+
+		function validPorts(section_id, val) {
+			return /^~?[0-9]+(-[0-9]+)?(,~?[0-9]+(-[0-9]+)?)*$/.test(val)
+				|| _('Only digits, comma, hyphen and ~ allowed');
+		}
+
+		function validOptionalPorts(section_id, val) {
+			return !val || validPorts(section_id, val);
+		}
+
+		function validHex(section_id, val) {
+			return isValidHexMark(val) || _('Invalid hex mark');
+		}
+
+		function validOptionalHex(section_id, val) {
+			return !val || validHex(section_id, val);
+		}
+
+		flag('debug', _('Debug Mode'), '0',
+			_('Подробная отладка nfqws2 в журнале; быстро заполняет /tmp, включайте только для диагностики.'));
+		flag('postnat', _('POSTNAT'), '1',
+			_('Перехват после NAT: доступны все техники обхода для LAN, но в логе не видны IP клиентов.'));
+		flag('enable_ipv6', _('Enable IPv6'), '0',
+			_('Включить обработку IPv6-трафика и показать настройки WAN6.'));
+		flag('filter_ttl_expired_icmp', _('Filter TTL Expired ICMP'), '1',
+			_('Отбрасывать ICMP «превышен TTL» от поддельных пакетов; может мешать traceroute/mtr.'));
+
+		var o = s.option(form.ListValue, 'flowoffload', _('Flow Offloading'),
+			_('Управление Flow Offloading: не трогать, отключить, software или hardware.'));
+		o.value('donttouch', _("Don't touch"));
+		o.value('none', _('Disabled'));
+		o.value('software', _('Software'));
+		o.value('hardware', _('Hardware'));
+		o.default = 'donttouch';
+		o.rmempty = false;
+
+		networkList('openwrt_lan', _('LAN Networks'),
+			_('Локальные интерфейсы, с которых трафик направляется в nfqws2.'));
+		networkList('openwrt_wan4', _('WAN4 Networks'),
+			_('Внешние IPv4-интерфейсы, через которые уходит обрабатываемый трафик.'));
+		o = networkList('openwrt_wan6', _('WAN6 Networks'),
+			_('Внешние IPv6-интерфейсы; доступно при включённом IPv6.'));
+		o.depends('enable_ipv6', '1');
+
+		o = value('desync_mark', _('Desync Mark'), '0x40000000',
+			_('Метка fwmark пакетов nfqws2 для правил nftables (0x…).'));
+		o.validate = validHex;
+		o = value('desync_mark_postnat', _('Desync Mark Postnat'), '0x20000000',
+			_('Метка сгенерированных пакетов в POSTNAT, чтобы вывести их из NAT/conntrack (notrack).'));
+		o.validate = validHex;
+		o = value('filter_mark', _('Filter Mark'), '',
+			_('Дополнительная метка фильтрации; пусто — не используется.'));
+		o.optional = true;
+		o.rmempty = true;
+		o.validate = validOptionalHex;
+
+		o = value('nfqws_ports_tcp', _('TCP Ports'), '80,443',
+			_('TCP-порты перехвата; через запятую, допустимы диапазоны и ~.'));
+		o.validate = validPorts;
+		o = value('nfqws_ports_udp', _('UDP Ports'), '443',
+			_('UDP-порты перехвата; через запятую, допустимы диапазоны и ~.'));
+		o.validate = validPorts;
+		o = value('nfqws_ports_tcp_keepalive', _('TCP Ports Without Outgoing Limit'), '',
+			_('TCP-порты без лимита исходящих пакетов (для длительных соединений, нагружает CPU).'));
+		o.optional = true;
+		o.rmempty = true;
+		o.validate = validOptionalPorts;
+		o = value('nfqws_ports_udp_keepalive', _('UDP Ports Without Outgoing Limit'), '',
+			_('UDP-порты без лимита исходящих пакетов (для длительных соединений).'));
+		o.optional = true;
+		o.rmempty = true;
+		o.validate = validOptionalPorts;
+
+		o = value('nfqws_tcp_pkt_out', _('Outgoing Packet Limit'), '25',
+			_('Число первых исходящих TCP-пакетов соединения, передаваемых в nfqws2 (1–1000).'));
+		o.datatype = 'range(1,1000)';
+		o = value('nfqws_tcp_pkt_in', _('Incoming Packet Limit'), '5',
+			_('Число первых входящих TCP-пакетов соединения, передаваемых в nfqws2 (0–1000).'));
+		o.datatype = 'range(0,1000)';
+		o = value('lua_gc', _('Lua GC Interval'), '600',
+			_('Интервал принудительной сборки мусора Lua, в секундах.'));
+		o.datatype = 'uinteger';
+		o = value('ctrack_timeouts', _('Connection Tracking Timeouts'), '60:300:60:60',
+			_('Таймауты conntrack для TCP (SYN:EST:FIN) и опционально UDP, в секундах.'));
+		o.validate = function(section_id, val) {
+			return /^[0-9]+:[0-9]+:[0-9]+(:[0-9]+)?$/.test(val)
+				|| _('Expected SYN:EST:FIN[:UDP] timeout values');
+		};
+	},
 	createServiceTab: function(map, initStatus) {
 		main.injectStyles();
 		var s, o;
 		var processCount = main.getProcessCount();
 		var qnumInfo = main.getQnumInfo();
-		s = map.section(form.GridSection, 'strategy', _('Settings'));
-		s.tabName = _('Zapret2');
+		s = map.section(form.GridSection, 'strategy', _('Strategies'));
+		s.hidetitle = true;
 		s.addremove = true;
 		s.anonymous = false;
 		s.sortable = true;
@@ -878,13 +853,6 @@ return baseclass.extend({
 					'style': 'margin-top: 0.5em; margin-bottom: 0.5em;'
 				}, _('Strategies'));
 				el.insertBefore(strategiesHeader, el.firstChild);
-				var settingsEl = renderSettingsSection();
-				el.appendChild(settingsEl);
-				el.querySelectorAll('a[href="#"]').forEach(function(link) {
-					if (link.textContent === 'strategy') {
-						link.textContent = _('Settings');
-					}
-				});
 				// Sync data-name from td cells to th headers for CSS responsive hiding
 				var firstRow = el.querySelector('tr.cbi-section-table-row');
 				var headerRow = el.querySelector('tr.cbi-section-table-titles');

@@ -144,6 +144,7 @@ function render(data) {
 		var m = new form.Map('zapret2');
 		m.tabbed = true;
 		serviceTab.createServiceTab(m, initStatus);
+		serviceTab.createSettingsTab(m);
 		scriptsTab.createScriptsTab(m);
 		listsTab.createListsTab(m);
 		autohostlistTab.createAutohostlistTab(m);
@@ -165,14 +166,6 @@ function render(data) {
 		var servicePanel = serviceTab.renderServiceControls(initStatus);
 
 		return m.render().then(function(mapEl) {
-			var tabMenu = mapEl.querySelector('.cbi-tabmenu');
-			if (tabMenu) {
-				tabMenu.querySelectorAll('li a').forEach(function(link) {
-					if (link.textContent === 'strategy') {
-						link.textContent = _('Zapret2');
-					}
-				});
-			}
 			window.setTimeout(function() {
 				var oldBtn = document.querySelector('.cbi-page-actions .cbi-button-reset');
 				if (!oldBtn)

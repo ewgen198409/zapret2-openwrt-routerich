@@ -215,13 +215,6 @@ fieldset.bc2-group {
     min-width: 90px;
 }
 
-/* LuCI hardcodes min-width:312px / padding-right:120px on the actions column,
-   which pushes the whole strategy table into horizontal scroll on smaller
-   desktop widths and clips the buttons and the status badge. */
-#cbi-zapret2-strategy {
-    overflow-x: auto;
-}
-
 #cbi-zapret2-strategy .cbi-section-table th.cbi-section-actions,
 #cbi-zapret2-strategy .cbi-section-table td.cbi-section-actions {
     min-width: 0 !important;
@@ -357,6 +350,16 @@ fieldset.bc2-group {
    inactive panels out of the flow so each tab starts at the same position. */
 #cbi-zapret2 .cbi-map-tabbed > [data-tab-title]:not([data-tab-active="true"]) {
     display: none;
+}
+
+/* With the separate Strategies + Settings tabs, Nightfall's 14px tab padding
+   wraps the ninth tab at 1280px. Trim only the horizontal padding so the tab
+   bar stays on a single row; Bootstrap has its own smaller padding. */
+@media screen and (min-width: 1201px) {
+    html[data-nf-radius] #cbi-zapret2 .cbi-tabmenu > li > a {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
 }
 
 /* Nightfall theme hides the strategy name pseudo-column; restore it only for
