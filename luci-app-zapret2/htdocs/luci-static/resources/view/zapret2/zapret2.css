@@ -146,10 +146,6 @@ fieldset.bc2-group {
     gap: 8px;
 }
 
-.zapret2-script-controls .cbi-button {
-    min-width: 84px;
-}
-
 .zapret2-script-control-panel h4 {
     visibility: hidden;
 }
@@ -192,13 +188,6 @@ fieldset.bc2-group {
 #cbi-zapret2-strategy.proton-grid-squeeze table.cbi-section-table th,
 #cbi-zapret2-strategy.proton-grid-squeeze table.cbi-section-table td {
     padding: 8px 10px;
-}
-
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .cbi-button,
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .btn,
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions button {
-    padding: 8px 10px !important;
-    font-size: 0.8rem !important;
 }
 
 #cbi-zapret2-strategy .cbi-section-actions > div,
@@ -251,16 +240,6 @@ fieldset.bc2-group {
     margin-left: auto;
 }
 
-#cbi-zapret2-strategy .cbi-section-actions .cbi-button,
-#cbi-zapret2-strategy .cbi-section-actions .btn,
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .cbi-button,
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .btn,
-#cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions button {
-    padding: 6px 8px !important;
-    font-size: 0.8rem !important;
-    white-space: nowrap;
-}
-
 /* The strategy add bar has many fixed-size buttons; let it wrap instead of
    overflowing the card when the window shrinks. */
 @media screen and (max-width: 1200px) {
@@ -274,6 +253,15 @@ fieldset.bc2-group {
     }
     #cbi-zapret2-strategy .cbi-section-create .cbi-section-create-name {
         flex: 0 0 140px;
+    }
+}
+
+/* Bootstrap's default cell padding makes the strategy table ~15px wider than
+   its 940px container on 1280px desktops, clipping the status badge. */
+@media screen and (min-width: 1201px) and (max-width: 1350px) {
+    html:not([data-nf-radius]) #cbi-zapret2-strategy table.cbi-section-table th,
+    html:not([data-nf-radius]) #cbi-zapret2-strategy table.cbi-section-table td {
+        padding: 8px 6px;
     }
 }
 
@@ -306,28 +294,20 @@ fieldset.bc2-group {
     #cbi-zapret2-strategy .cbi-section-actions > div {
         gap: 3px !important;
     }
-    #cbi-zapret2-strategy .cbi-section-actions .cbi-button,
-    #cbi-zapret2-strategy .cbi-section-actions .btn,
-    #cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .cbi-button,
-    #cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions .btn,
-    #cbi-zapret2-strategy.proton-grid-squeeze td.cbi-section-actions button {
-        padding: 5px 6px !important;
-        font-size: 0.75rem !important;
-    }
 }
 
 /* Just above Nightfall's 899px card breakpoint there is not enough room for the
    table even in compact mode: switch to the same card layout a bit earlier. */
 @media screen and (min-width: 900px) and (max-width: 959px) {
-    #cbi-zapret2-strategy table.cbi-section-table {
+    html[data-nf-radius] #cbi-zapret2-strategy table.cbi-section-table {
         display: block;
         border: 0;
         background: transparent;
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-titles {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-titles {
         display: none !important;
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row {
         display: flex;
         flex-wrap: wrap;
         gap: 4px 12px;
@@ -338,31 +318,31 @@ fieldset.bc2-group {
         border-radius: 16px;
         background: color-mix(in srgb, var(--nf-card, #fff) 72%, transparent);
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row > td {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row > td {
         flex: 1 1 calc(50% - 12px);
         min-width: 0;
         border: 0;
         padding: 4px 2px;
         overflow-wrap: anywhere;
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row > td[data-title]:not([data-title=""])::before {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row > td[data-title]:not([data-title=""])::before {
         content: attr(data-title);
         display: block;
         margin-bottom: 2px;
         font-size: 11.5px;
         color: var(--nf-text-dim);
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row > td:first-child {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row > td:first-child {
         flex-basis: 100%;
         font-weight: 600;
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row > td.cbi-section-actions {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row > td.cbi-section-actions {
         flex: 1 1 100%;
         padding-top: 8px;
         margin-top: 4px;
         border-top: 1px solid var(--nf-stroke, rgba(128, 128, 128, .2));
     }
-    #cbi-zapret2-strategy tr.cbi-section-table-row > td.cbi-section-actions > div {
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-row > td.cbi-section-actions > div {
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-start;
@@ -372,29 +352,57 @@ fieldset.bc2-group {
 
 /* Layout of #maincontent is left to the active LuCI theme. */
 
-/* Nightfall theme hides the strategy name pseudo-column; restore it with the
-   same background, padding and border as the sibling cells in table mode. */
+/* Nightfall collapses inactive tab panels with height:0, but keeps their
+   padding and margin, shifting every subsequent tab down by 24px. Take
+   inactive panels out of the flow so each tab starts at the same position. */
+#cbi-zapret2 .cbi-map-tabbed > [data-tab-title]:not([data-tab-active="true"]) {
+    display: none;
+}
+
+/* Nightfall theme hides the strategy name pseudo-column; restore it only for
+   Nightfall using the exact same typography, padding and background as the
+   sibling .th / .td cells so the header stays a single continuous row.
+   Bootstrap draws this column itself, so leave it to the Bootstrap theme. */
 @media screen and (min-width: 960px) {
-    #cbi-zapret2-strategy .cbi-section-table-titles.named::before,
-    #cbi-zapret2-strategy .cbi-section-table-row[data-title]::before {
+    html[data-nf-radius] #cbi-zapret2-strategy .cbi-section-table-titles.named::before,
+    html[data-nf-radius] #cbi-zapret2-strategy .cbi-section-table-row[data-title]::before {
         content: attr(data-title) " ";
         display: table-cell;
         vertical-align: middle;
         white-space: nowrap;
         padding: 4px 10px;
+        line-height: calc(18px * var(--nf-fsz, 1));
         border-top: 1px solid var(--nf-stroke, var(--border-color-medium, rgba(128,128,128,0.35)));
     }
 
-    #cbi-zapret2-strategy .cbi-section-table-titles.named::before {
-        background: inherit;
+    html[data-nf-radius] #cbi-zapret2-strategy .cbi-section-table-titles.named::before {
         padding: 9px 10px 5px;
         border-top: 0;
+        font-size: calc(12.5px * var(--nf-fsz, 1));
         font-weight: 600;
-        border-top-left-radius: var(--nf-radius-sm, 4px);
-        border-bottom-left-radius: var(--nf-radius-sm, 4px);
+        color: var(--nf-text-dim);
+        vertical-align: top;
+        white-space: normal;
+        background: inherit;
+        border-radius: var(--nf-radius-sm, 4px) 0 0 var(--nf-radius-sm, 4px);
     }
 
-    #cbi-zapret2-strategy tbody > .cbi-section-table-row[data-title]:first-child::before {
+    /* First real <th> used to carry the row's left corner; now "Имя" does. */
+    html[data-nf-radius] #cbi-zapret2-strategy tr.cbi-section-table-titles > .th:first-child {
+        border-radius: 0;
+    }
+
+    html[data-nf-radius][data-nf-style="glass"] #cbi-zapret2-strategy .cbi-section-table-titles.named::before {
+        background: color-mix(in srgb, var(--nf-glass-fill) 45%, transparent) !important;
+        box-shadow: none !important;
+        border-radius: 9px 0 0 9px !important;
+    }
+
+    html[data-nf-radius][data-nf-style="glass"] #cbi-zapret2-strategy tr.cbi-section-table-titles > .th:first-child {
+        border-radius: 0 !important;
+    }
+
+    html[data-nf-radius] #cbi-zapret2-strategy tbody > .cbi-section-table-row[data-title]:first-child::before {
         border-top: 0;
     }
 }
@@ -402,7 +410,7 @@ fieldset.bc2-group {
 /* In card mode the name is a full-width card heading, not a narrow striped
    cell sticking out before the Enabled toggle. */
 @media screen and (max-width: 959px) {
-    #cbi-zapret2-strategy .cbi-section-table-row[data-title]::before {
+    html[data-nf-radius] #cbi-zapret2-strategy .cbi-section-table-row[data-title]::before {
         content: attr(data-title);
         display: block !important;
         flex: 1 1 100%;
@@ -417,19 +425,19 @@ fieldset.bc2-group {
 /* Nightfall paints its hover accent bar on > .td:first-child. Our strategy name
    lives in the ::before pseudo-column, so move the bar to the row's left edge. */
 @media screen and (min-width: 960px) {
-    html #view #cbi-zapret2-strategy .table .tr.cbi-section-table-row:hover > .td:first-child {
+    html[data-nf-radius] #view #cbi-zapret2-strategy .table .tr.cbi-section-table-row:hover > .td:first-child {
         box-shadow: none !important;
     }
-    html #view #cbi-zapret2-strategy .cbi-section-table-row[data-title]:hover::before {
+    html[data-nf-radius] #view #cbi-zapret2-strategy .cbi-section-table-row[data-title]:hover::before {
         box-shadow: inset 3px 0 0 var(--nf-accent, #4da3ff) !important;
     }
 }
 
 @media screen and (max-width: 959px) {
-    html #view #cbi-zapret2-strategy .table .tr.cbi-section-table-row:hover > .td:first-child {
+    html[data-nf-radius] #view #cbi-zapret2-strategy .table .tr.cbi-section-table-row:hover > .td:first-child {
         box-shadow: none !important;
     }
-    html #view #cbi-zapret2-strategy .cbi-section-table-row[data-title]:hover {
+    html[data-nf-radius] #view #cbi-zapret2-strategy .cbi-section-table-row[data-title]:hover {
         box-shadow: inset 3px 0 0 var(--nf-accent, #4da3ff) !important;
     }
 }
