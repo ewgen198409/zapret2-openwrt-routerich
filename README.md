@@ -109,6 +109,15 @@ wget -O /tmp/zapret2-install.sh https://raw.githubusercontent.com/ewgen198409/za
 curl -fsSL -o /tmp/zapret2-install.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh && sh /tmp/zapret2-install.sh
 ```
 
+Если `raw.githubusercontent.com` недоступен напрямую, скачайте сам скрипт
+через зеркало (дальше скрипт сам подберёт зеркало для API и пакетов):
+
+```sh
+curl -fsSL -o /tmp/zapret2-install.sh https://gh-proxy.org/https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/install.sh && sh /tmp/zapret2-install.sh
+```
+
+Альтернативное зеркало для той же команды: `https://ghproxy.net/https://raw.githubusercontent.com/...`.
+
 В интерактивном режиме сначала выбирается **версия** (последняя по умолчанию,
 список последних релизов или ручной ввод тега), затем **режим**:
 
@@ -174,6 +183,12 @@ wget -O /tmp/zapret2-uninstall.sh https://raw.githubusercontent.com/ewgen198409/
 
 ```sh
 curl -fsSL -o /tmp/zapret2-uninstall.sh https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/uninstall.sh && sh /tmp/zapret2-uninstall.sh
+```
+
+Через зеркало, если `raw.githubusercontent.com` недоступен:
+
+```sh
+curl -fsSL -o /tmp/zapret2-uninstall.sh https://gh-proxy.org/https://raw.githubusercontent.com/ewgen198409/zapret2-openwrt-routerich/main/scripts/uninstall.sh && sh /tmp/zapret2-uninstall.sh
 ```
 
 Для неинтерактивного запуска (`--yes` подтверждает удаление; бэкап при этом
